@@ -3,7 +3,8 @@ import { Inter } from "next/font/google";
 import "./globals.css";
 import "katex/dist/katex.min.css";
 import AppProviders from "@/components/providers/AppProviders";
-
+import { Analytics } from "@vercel/analytics/next"
+import { SpeedInsights } from "@vercel/speed-insights/next"
 const inter = Inter({
   subsets: ["latin"],
   variable: "--font-inter",
@@ -117,6 +118,8 @@ export default function RootLayout({
       </head>
       <body className="min-h-screen bg-black text-white antialiased font-sans selection:bg-neutral-800 selection:text-white">
         <AppProviders>{children}</AppProviders>
+      <Analytics/>
+      <SpeedInsights/>
       </body>
     </html>
   );
