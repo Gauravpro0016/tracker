@@ -15,11 +15,11 @@ export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXTAUTH_URL || "https://focusdesk.app"),
   title: {
     default:
-      "FocusDesk — Free Aesthetic Study Tracker, Pomodoro Timer & Habit Planner",
-    template: "%s | FocusDesk Study Tracker",
+      "FocusDesk — Focus Better, Achieve Better | Study Tracker & AI Coach",
+    template: "%s | FocusDesk — Focus Better, Achieve Better",
   },
   description:
-    "Free, distraction-free aesthetic study tracker and Pomodoro timer. Track study hours, daily streaks, habits, milestone achievements, and ambient soundscapes.",
+    "Focus Better, Achieve Better. Free aesthetic study tracker, Pomodoro timer, weekly study reports, AI coach with earned credits, and habit planner.",
   keywords: [
     "study tracker",
     "aesthetic study tracker",
@@ -63,9 +63,9 @@ export const metadata: Metadata = {
     google: "taPuhwoWJwrsm9V2Wg80muNi5FrpxHG2-poPn7Bhy_g", 
   },
   icons: {
-    icon: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='10'/><polyline points='12 6 12 12 16 14'/></svg>",
-    shortcut: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='10'/><polyline points='12 6 12 12 16 14'/></svg>",
-    apple: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='10'/><polyline points='12 6 12 12 16 14'/></svg>",
+    icon: "/favicon.ico",
+    shortcut: "/favicon.ico",
+    apple: "/favicon.ico",
   },
 };
 

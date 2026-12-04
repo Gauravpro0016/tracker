@@ -1,20 +1,46 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
-import { ArrowLeft, Lock, Mail, User as UserIcon, AtSign, Loader2, Sparkles } from "lucide-react";
+import {
+  ArrowLeft,
+  Lock,
+  Mail,
+  User as UserIcon,
+  AtSign,
+  Loader2,
+  Sparkles,
+  Gift,
+} from "lucide-react";
 import { toast } from "sonner";
+import BrandLogo from "@/components/layout/BrandLogo";
+import {
+  savePendingReferral,
+  getPendingReferral,
+  clearPendingReferral,
+} from "@/lib/referral-client";
 
-export default function RegisterPage() {
-  const router = useRouter();
+function RegisterForm() {
+  const searchParams = useSearchParams();
 
   const [name, setName] = useState("");
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [referralCode, setReferralCode] = useState("");
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    const queryRef = searchParams.get("ref");
+    if (queryRef) {
+      setReferralCode(savePendingReferral(queryRef));
+    } else {
+      const saved = getPendingReferral();
+      if (saved) setReferralCode(saved);
+    }
+  }, [searchParams]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -38,6 +64,7 @@ export default function RegisterPage() {
           username: username.trim().toLowerCase(),
           email: email.trim().toLowerCase(),
           password,
+          referralCode: referralCode.trim().toUpperCase() || undefined,
         }),
       });
 
@@ -46,7 +73,16 @@ export default function RegisterPage() {
         throw new Error(data.error || "Registration failed");
       }
 
-      toast.success("Account created successfully!");
+      if (data.referralApplied) {
+        clearPendingReferral();
+        toast.success("Account created! +50 Starter & +50 Referral AI Credits added!");
+      } else if (data.referralError) {
+        toast.success("Account created! +50 Starter AI Credits added!");
+        toast.info(`Referral note: ${data.referralError}`);
+      } else {
+        clearPendingReferral();
+        toast.success("Account created! +50 Starter AI Credits added!");
+      }
 
       // Automatically sign in
       const loginRes = await signIn("credentials", {
@@ -58,7 +94,7 @@ export default function RegisterPage() {
       if (!loginRes || loginRes.error) {
         window.location.href = "/login";
       } else {
-        window.location.href = "/";
+        window.location.href = "/timer";
       }
     } catch (err: any) {
       toast.error(err.message || "Something went wrong");
@@ -69,22 +105,20 @@ export default function RegisterPage() {
 
   return (
     <div className="min-h-screen bg-black text-white flex flex-col justify-center items-center p-4 py-16 sm:py-20 relative overflow-y-auto">
-      {/* Back to timer link */}
+      {/* Back to home link */}
       <Link
         href="/"
         className="absolute top-4 left-4 sm:top-8 sm:left-8 flex items-center gap-2 text-xs text-neutral-400 hover:text-white transition-colors"
       >
-        <ArrowLeft className="w-4 h-4" /> Back to Timer
+        <ArrowLeft className="w-4 h-4" /> Back to Home
       </Link>
 
       <div className="w-full max-w-sm bg-neutral-950 border border-neutral-800 rounded-3xl p-5 sm:p-8 shadow-2xl relative">
         <div className="flex flex-col items-center text-center mb-6">
-          <div className="w-12 h-12 rounded-2xl bg-white text-black font-extrabold flex items-center justify-center text-xl mb-3">
-            FD
-          </div>
+          <BrandLogo className="w-12 h-12 rounded-2xl mb-3 shadow-lg" />
           <h1 className="text-xl font-bold tracking-tight">Create your account</h1>
           <p className="text-xs text-neutral-400 mt-1">
-            Start tracking your deep work and build daily streaks
+            Focus Better, Achieve Better — Start with 50 free AI Credits
           </p>
         </div>
 
@@ -158,6 +192,27 @@ export default function RegisterPage() {
             </div>
           </div>
 
+          <div>
+            <label className="text-xs text-neutral-400 flex items-center justify-between mb-1 font-medium">
+              <span>Referral Code (Optional)</span>
+              <span className="text-[10px] text-amber-400 font-semibold">+50 AI Credits</span>
+            </label>
+            <div className="relative">
+              <Gift className="w-4 h-4 text-neutral-500 absolute left-3.5 top-3" />
+              <input
+                type="text"
+                value={referralCode}
+                onChange={(e) => {
+                  const val = e.target.value.toUpperCase();
+                  setReferralCode(val);
+                  savePendingReferral(val);
+                }}
+                placeholder="e.g. ALEX-A1B2"
+                className="w-full pl-10 pr-3 py-2.5 bg-neutral-900 border border-neutral-800 focus:border-violet-400 rounded-xl text-xs sm:text-sm text-white placeholder-neutral-500 focus:outline-none transition-colors font-mono uppercase"
+              />
+            </div>
+          </div>
+
           <button
             type="submit"
             disabled={loading}
@@ -179,7 +234,10 @@ export default function RegisterPage() {
 
         <button
           type="button"
-          onClick={() => signIn("google", { callbackUrl: "/" })}
+          onClick={() => {
+            if (referralCode.trim()) savePendingReferral(referralCode);
+            signIn("google", { callbackUrl: "/timer" });
+          }}
           className="w-full py-2.5 rounded-xl bg-neutral-900/60 hover:bg-neutral-800/80 border border-neutral-800 text-xs font-semibold text-white transition-colors flex items-center justify-center gap-2.5 shadow-sm"
         >
           <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
@@ -215,7 +273,7 @@ export default function RegisterPage() {
 
         <div className="mt-3 text-center">
           <Link
-            href="/"
+            href="/timer"
             className="text-[11px] text-neutral-500 hover:text-neutral-300 flex items-center justify-center gap-1.5"
           >
             <Sparkles className="w-3 h-3 text-amber-400" />
@@ -227,3 +285,10 @@ export default function RegisterPage() {
   );
 }
 
+export default function RegisterPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-black" />}>
+      <RegisterForm />
+    </Suspense>
+  );
+}

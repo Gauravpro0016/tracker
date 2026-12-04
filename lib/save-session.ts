@@ -17,6 +17,7 @@ export async function saveStudySession(
   queryClient?: any
 ): Promise<void> {
   let savedToServer = false;
+  let newlyUnlocked: Array<{ id: string; title: string; creditsReward: number }> = [];
 
   try {
     const res = await fetch("/api/sessions", {
@@ -27,6 +28,10 @@ export async function saveStudySession(
 
     if (res.ok) {
       savedToServer = true;
+      const data = await res.json().catch(() => null);
+      if (data?.newlyUnlocked && Array.isArray(data.newlyUnlocked)) {
+        newlyUnlocked = data.newlyUnlocked;
+      }
     }
   } catch (err) {
     // Guest mode, offline, or network error
@@ -47,6 +52,9 @@ export async function saveStudySession(
     queryClient.invalidateQueries({ queryKey: ["analytics"] });
     queryClient.invalidateQueries({ queryKey: ["streak"] });
     queryClient.invalidateQueries({ queryKey: ["goals"] });
+    queryClient.invalidateQueries({ queryKey: ["credits"] });
+    queryClient.invalidateQueries({ queryKey: ["userProfile"] });
+    queryClient.invalidateQueries({ queryKey: ["weeklyReport"] });
     queryClient.refetchQueries({ queryKey: ["streak"] });
     queryClient.refetchQueries({ queryKey: ["analytics"] });
     queryClient.refetchQueries({ queryKey: ["goals"] });
@@ -54,6 +62,14 @@ export async function saveStudySession(
 
   const durationStr = formatDurationHuman(sessionData.durationSeconds);
   toast.success(`Study session saved! (+${durationStr} added to studied)`);
+
+  if (newlyUnlocked.length > 0) {
+    const totalBonus = newlyUnlocked.reduce((sum, a) => sum + (a.creditsReward || 0), 0);
+    const names = newlyUnlocked.map((a) => a.title).join(", ");
+    toast.success(`🏆 Achievement Unlocked: ${names} (+${totalBonus} AI Credits!)`, {
+      duration: 6000,
+    });
+  }
 }
 
 /**
@@ -100,6 +116,7 @@ export async function syncGuestSessionsToServer(queryClient?: any): Promise<numb
     queryClient.invalidateQueries({ queryKey: ["analytics"] });
     queryClient.invalidateQueries({ queryKey: ["streak"] });
     queryClient.invalidateQueries({ queryKey: ["goals"] });
+    queryClient.invalidateQueries({ queryKey: ["credits"] });
     queryClient.refetchQueries({ queryKey: ["streak"] });
     queryClient.refetchQueries({ queryKey: ["analytics"] });
     queryClient.refetchQueries({ queryKey: ["goals"] });

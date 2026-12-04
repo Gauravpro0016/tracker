@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -13,6 +14,7 @@ import {
   Zap,
   BookOpen,
   Filter,
+  FileBarChart,
 } from "lucide-react";
 import {
   BarChart,
@@ -123,6 +125,16 @@ export default function AnalyticsPage() {
               </button>
             ))}
           </div>
+
+          {/* Weekly Study Report Link */}
+          <Link
+            href="/report"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-neutral-200 text-xs font-bold text-black transition-colors shrink-0"
+            title="Open Weekly Study Report"
+          >
+            <FileBarChart className="w-3.5 h-3.5" />
+            <span>Weekly Report</span>
+          </Link>
 
           {/* Export CSV button */}
           <button

@@ -24,8 +24,10 @@ import {
   LogIn,
   Clock,
   Sparkles,
+  FileBarChart,
 } from "lucide-react";
 import { useTimerStore } from "@/store/timerStore";
+import BrandLogo from "@/components/layout/BrandLogo";
 
 interface SidebarProps {
   mobileOpen: boolean;
@@ -65,9 +67,10 @@ function AppSidebar({ mobileOpen, setMobileOpen }: SidebarProps) {
   };
 
   const navItems = [
-    { label: "Timer", href: "/", icon: Timer, highlight: isRunning },
+    { label: "Timer", href: "/timer", icon: Timer, highlight: isRunning },
     { label: "AI Coach", href: "/ai", icon: Sparkles, badge: "AI" },
     { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+    { label: "Weekly Report", href: "/report", icon: FileBarChart },
     { label: "Study Planner", href: "/planner", icon: Calendar },
     { label: "Analytics", href: "/analytics", icon: BarChart3 },
     { label: "Rankings", href: "/leaderboard", icon: Trophy },
@@ -105,9 +108,7 @@ function AppSidebar({ mobileOpen, setMobileOpen }: SidebarProps) {
               className="flex items-center gap-3 overflow-hidden"
               onClick={() => setMobileOpen(false)}
             >
-              <div className="w-9 h-9 rounded-xl bg-white text-black flex items-center justify-center font-bold tracking-tighter shrink-0">
-                FD
-              </div>
+              <BrandLogo className="w-9 h-9 rounded-xl" />
               {(!collapsed || mobileOpen) && (
                 <div className="flex flex-col">
                   <span className="font-semibold tracking-tight text-white text-base">

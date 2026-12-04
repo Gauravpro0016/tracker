@@ -10,6 +10,8 @@ import HabitLog from "@/models/HabitLog";
 import Goal from "@/models/Goal";
 import PlannerItem from "@/models/PlannerItem";
 import Exam from "@/models/Exam";
+import CreditTransaction from "@/models/CreditTransaction";
+import { ensureUserReferralAndCredits, REWARDS } from "@/lib/credits";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +22,8 @@ export async function GET() {
     if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+
+    await ensureUserReferralAndCredits(user);
 
     const userData = user.toObject();
     delete userData.passwordHash;
@@ -55,6 +59,31 @@ export async function PATCH(req: NextRequest) {
     if (body.timezone !== undefined) user.timezone = body.timezone;
     if (body.educationLevel !== undefined) user.educationLevel = body.educationLevel;
     if (body.targetExam !== undefined) user.targetExam = body.targetExam;
+    if (body.dailyGoalMinutes !== undefined) {
+      const mins = Number(body.dailyGoalMinutes);
+      if (!Number.isNaN(mins) && mins >= 10 && mins <= 720) {
+        user.dailyGoalMinutes = mins;
+      }
+    }
+
+    let onboardingBonusAwarded = 0;
+    if (body.onboardingCompleted === true && !user.onboardingCompleted) {
+      user.onboardingCompleted = true;
+      await ensureUserReferralAndCredits(user);
+      if (!body.skipOnboardingBonus) {
+        user.aiCredits = (user.aiCredits ?? 0) + REWARDS.ONBOARDING_BONUS;
+        user.totalCreditsEarned = (user.totalCreditsEarned ?? 0) + REWARDS.ONBOARDING_BONUS;
+        onboardingBonusAwarded = REWARDS.ONBOARDING_BONUS;
+        await CreditTransaction.create({
+          userId: user._id,
+          amount: REWARDS.ONBOARDING_BONUS,
+          type: "onboarding",
+          reason: "Completed FocusDesk onboarding setup",
+        });
+      }
+    } else if (body.onboardingCompleted !== undefined) {
+      user.onboardingCompleted = Boolean(body.onboardingCompleted);
+    }
 
     if (body.theme !== undefined) {
       const existingTheme = user.theme && typeof (user.theme as any).toObject === "function"
@@ -92,7 +121,10 @@ export async function PATCH(req: NextRequest) {
 
     const userData = user.toObject();
     delete userData.passwordHash;
-    return NextResponse.json(userData);
+    return NextResponse.json({
+      ...userData,
+      onboardingBonusAwarded,
+    });
   } catch (error: any) {
     console.error("PATCH /api/user error:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
@@ -119,6 +151,7 @@ export async function DELETE() {
       Goal.deleteMany({ userId: uid }),
       PlannerItem.deleteMany({ userId: uid }),
       Exam.deleteMany({ userId: uid }),
+      CreditTransaction.deleteMany({ userId: uid }),
     ]);
 
     return NextResponse.json({ message: "Account deleted successfully" });

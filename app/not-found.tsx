@@ -3,9 +3,11 @@ import Link from "next/link";
 export default function NotFound() {
   return (
     <div className="min-h-screen bg-black text-white flex flex-col items-center justify-center p-6 text-center select-none">
-      <div className="w-12 h-12 rounded-2xl bg-white text-black font-extrabold flex items-center justify-center text-xl mb-4">
-        FD
-      </div>
+      <img
+        src="/favicon.ico"
+        alt="FocusDesk Logo"
+        className="w-14 h-14 rounded-2xl object-contain mb-4 shadow-lg"
+      />
       <h1 className="text-4xl font-extrabold tracking-tight mb-2">404</h1>
       <p className="text-neutral-400 text-sm max-w-sm mb-6">
         The study page you are looking for does not exist or has been moved.

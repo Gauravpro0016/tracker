@@ -14,6 +14,9 @@ import {
   Play,
   CheckCircle2,
   ArrowRight,
+  Share2,
+  Users,
+  Coins,
 } from "lucide-react";
 import { calculateAchievementsProgress } from "@/lib/achievements";
 
@@ -23,6 +26,7 @@ interface NextMilestoneCardProps {
     currentStreak?: number;
     longestStreak?: number;
     totalSessions?: number;
+    referralCount?: number;
   };
 }
 
@@ -54,6 +58,10 @@ function MilestoneIcon({
       return <Play className={className} />;
     case "CheckCircle2":
       return <CheckCircle2 className={className} />;
+    case "Share2":
+      return <Share2 className={className} />;
+    case "Users":
+      return <Users className={className} />;
     default:
       return <Award className={className} />;
   }
@@ -110,6 +118,9 @@ export default function NextMilestoneCard({ stats }: NextMilestoneCardProps) {
             </span>
             <span className="text-xs font-bold text-white truncate">
               {nextMilestone.title} ({nextMilestone.target} {nextMilestone.unit})
+            </span>
+            <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300">
+              <Coins className="w-3 h-3" />+{nextMilestone.creditsReward} Credits
             </span>
           </div>
 

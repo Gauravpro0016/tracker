@@ -5,6 +5,7 @@ import connectToDatabase from "@/lib/mongodb";
 import StudySession from "@/models/StudySession";
 import Subject from "@/models/Subject";
 import { createSessionSchema } from "@/lib/validators";
+import { syncUserAchievementCredits } from "@/lib/credits";
 
 export const dynamic = "force-dynamic";
 
@@ -78,7 +79,26 @@ export async function POST(req: NextRequest) {
       "name color icon"
     );
 
-    return NextResponse.json(populated, { status: 201 });
+    // Sync unlocked achievements and award AI credits automatically
+    let newlyUnlocked: any[] = [];
+    let aiCredits: number | undefined;
+    try {
+      const creditSync = await syncUserAchievementCredits(user._id);
+      newlyUnlocked = creditSync.newlyUnlocked;
+      aiCredits = creditSync.aiCredits;
+    } catch (creditErr) {
+      console.warn("Achievement credit sync failed:", creditErr);
+    }
+
+    const sessionObj = populated ? populated.toObject() : newSession.toObject();
+    return NextResponse.json(
+      {
+        ...sessionObj,
+        newlyUnlocked,
+        aiCredits,
+      },
+      { status: 201 }
+    );
   } catch (error: any) {
     console.error("POST /api/sessions error:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });

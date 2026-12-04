@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getGeminiClient, fileToGenerativePart, runGeminiWithFallback } from "@/lib/ai-service";
+import { auth } from "@/lib/auth";
+import { getAuthenticatedUser } from "@/lib/auth-user";
+import { AI_COSTS, checkUserCredits, consumeAICredits } from "@/lib/credits";
 
 export const dynamic = "force-dynamic";
 
@@ -9,6 +12,23 @@ export async function POST(req: NextRequest) {
     const { messages = [], image, audio, userContext } = body;
 
     const gemini = getGeminiClient();
+    const session = await auth();
+    const authUser = session?.user ? await getAuthenticatedUser(session) : null;
+    const creditCost = image || audio ? AI_COSTS.COACH_MULTIMODAL : AI_COSTS.COACH_TEXT;
+
+    if (gemini && authUser) {
+      const creditCheck = await checkUserCredits(authUser._id, creditCost);
+      if (!creditCheck.hasEnough) {
+        return NextResponse.json(
+          {
+            error: `You need ${creditCost} AI Credits (balance: ${creditCheck.currentCredits}). Unlock study achievements or invite friends to earn more!`,
+            code: "INSUFFICIENT_CREDITS",
+            remainingCredits: creditCheck.currentCredits,
+          },
+          { status: 402 }
+        );
+      }
+    }
 
     // If no API key is provided, return simulated coach reply
     if (!gemini) {
@@ -94,7 +114,23 @@ Guidelines:
       }
     );
 
-    return NextResponse.json({ reply, isDemo: false });
+    let remainingCredits: number | undefined;
+    if (authUser) {
+      const reason =
+        image || audio
+          ? "AI Coach (Image/Voice)"
+          : userContext?.source === "weekly-report"
+          ? "Weekly Report AI Breakdown"
+          : "AI Coach chat";
+      const deducted = await consumeAICredits(
+        authUser._id,
+        creditCost,
+        reason
+      );
+      remainingCredits = deducted.remainingCredits;
+    }
+
+    return NextResponse.json({ reply, isDemo: false, remainingCredits, creditCost });
   } catch (error: any) {
     console.error("AI Coach Error:", error);
     return NextResponse.json(

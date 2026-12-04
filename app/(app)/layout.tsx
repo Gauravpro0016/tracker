@@ -7,14 +7,19 @@ import AppSidebar from "@/components/layout/AppSidebar";
 import AppHeader from "@/components/layout/AppHeader";
 import WallpaperBackground from "@/components/layout/WallpaperBackground";
 import MusicPlayerDock from "@/components/music/MusicPlayerDock";
+import OnboardingWizard from "@/components/onboarding/OnboardingWizard";
 import { useTimerStore } from "@/store/timerStore";
 import { useThemeStore } from "@/store/themeStore";
 import { saveStudySession, syncGuestSessionsToServer } from "@/lib/save-session";
+import { getPendingReferral, clearPendingReferral } from "@/lib/referral-client";
+import { toast } from "sonner";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const { data: session } = useSession();
   const queryClient = useQueryClient();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [onboardingOpen, setOnboardingOpen] = useState(false);
+  const onboardingCheckedRef = React.useRef<string | null>(null);
   const {
     isRunning,
     start,
@@ -93,7 +98,67 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         setSoundConfig(userProfile.settings.sound);
       }
     }
-  }, [userProfile, session?.user, setPomodoroConfig, setSoundConfig]);
+
+    // Trigger improved onboarding for new accounts, auto-claim pending referral, and sync achievement credits
+    if (userIdentifier && onboardingCheckedRef.current !== userIdentifier) {
+      onboardingCheckedRef.current = userIdentifier;
+
+      if (userProfile.referredBy) {
+        clearPendingReferral();
+      } else {
+        const pendingRef = getPendingReferral();
+        if (pendingRef) {
+          fetch("/api/referrals", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ referralCode: pendingRef }),
+          })
+            .then(async (r) => {
+              const d = await r.json().catch(() => ({}));
+              if (r.ok && d?.success) {
+                clearPendingReferral();
+                toast.success(d.message || "🎁 Referral bonus applied! +50 AI Credits!");
+                queryClient.invalidateQueries({ queryKey: ["userProfile"] });
+                queryClient.invalidateQueries({ queryKey: ["credits"] });
+                queryClient.invalidateQueries({ queryKey: ["referrals"] });
+              } else if (r.status === 400) {
+                // Invalid, self-referral, or already claimed -> clear stale pending code
+                clearPendingReferral();
+              }
+            })
+            .catch(() => {});
+        }
+      }
+
+      // Sync any achievement/referral AI credits earned while offline
+      fetch("/api/credits")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (data?.newlyUnlocked && data.newlyUnlocked.length > 0) {
+            const totalBonus = data.newlyUnlocked.reduce(
+              (sum: number, a: any) => sum + (a.creditsReward || 0),
+              0
+            );
+            const names = data.newlyUnlocked.map((a: any) => a.title).join(", ");
+            toast.success(`🏆 Unlocked: ${names} (+${totalBonus} AI Credits!)`, {
+              duration: 5000,
+            });
+            queryClient.invalidateQueries({ queryKey: ["credits"] });
+          }
+        })
+        .catch(() => {});
+
+      if (userProfile.onboardingCompleted === false) {
+        setOnboardingOpen(true);
+      }
+    }
+  }, [userProfile, session?.user, setPomodoroConfig, setSoundConfig, queryClient]);
+
+  useEffect(() => {
+    const handleOpenOnboarding = () => setOnboardingOpen(true);
+    window.addEventListener("focusdesk:open-onboarding", handleOpenOnboarding);
+    return () => window.removeEventListener("focusdesk:open-onboarding", handleOpenOnboarding);
+  }, []);
 
   const toggleFullscreen = () => {
     if (!document.fullscreenElement) {
@@ -199,6 +264,13 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
       {/* Floating High-Performance Music Player (Spotify & YouTube) */}
       <MusicPlayerDock />
+
+      {/* Guided Onboarding Wizard */}
+      <OnboardingWizard
+        isOpen={onboardingOpen}
+        onClose={() => setOnboardingOpen(false)}
+        userProfile={userProfile}
+      />
     </div>
   );
 }

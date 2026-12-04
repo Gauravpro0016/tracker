@@ -88,9 +88,11 @@ export default function PublicProfileView({ username }: { username: string }) {
       {/* Top Navbar */}
       <header className="h-16 border-b border-neutral-800 bg-neutral-950/70 backdrop-blur-md px-4 sm:px-8 flex items-center justify-between sticky top-0 z-30">
         <Link href="/" className="flex items-center gap-2.5 group">
-          <div className="w-7 h-7 rounded-lg bg-white flex items-center justify-center text-black font-black text-xs transition-transform group-hover:scale-105">
-            FD
-          </div>
+          <img
+            src="/favicon.ico"
+            alt="FocusDesk Logo"
+            className="w-8 h-8 rounded-lg object-contain transition-transform group-hover:scale-105"
+          />
           <span className="font-bold text-sm tracking-tight text-white">FocusDesk</span>
         </Link>
 
@@ -103,7 +105,7 @@ export default function PublicProfileView({ username }: { username: string }) {
             <span className="hidden sm:inline">Share</span>
           </button>
           <Link
-            href="/"
+            href="/timer"
             className="px-4 py-1.5 rounded-xl bg-white hover:bg-neutral-200 text-black font-bold text-xs flex items-center gap-1.5 transition-colors shadow-sm"
           >
             <Play className="w-3 h-3 fill-black" />

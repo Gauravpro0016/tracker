@@ -15,6 +15,9 @@ import {
   Lock,
   ChevronRight,
   TrendingUp,
+  Share2,
+  Users,
+  Coins,
 } from "lucide-react";
 import {
   UserAchievementStatus,
@@ -27,6 +30,8 @@ interface AchievementsGridProps {
     currentStreak?: number;
     longestStreak?: number;
     totalSessions?: number;
+    referralCount?: number;
+    aiCredits?: number;
   };
 }
 
@@ -58,6 +63,10 @@ function AchievementIcon({
       return <Play className={className} />;
     case "CheckCircle2":
       return <CheckCircle2 className={className} />;
+    case "Share2":
+      return <Share2 className={className} />;
+    case "Users":
+      return <Users className={className} />;
     default:
       return <Award className={className} />;
   }
@@ -65,7 +74,7 @@ function AchievementIcon({
 
 export default function AchievementsGrid({ stats }: AchievementsGridProps) {
   const [activeCategory, setActiveCategory] = useState<
-    "all" | "hours" | "streak" | "sessions"
+    "all" | "hours" | "streak" | "sessions" | "referrals"
   >("all");
 
   const progressData = calculateAchievementsProgress(stats);
@@ -75,6 +84,8 @@ export default function AchievementsGrid({ stats }: AchievementsGridProps) {
     totalAvailable,
     hoursUnlocked,
     totalHoursMilestones,
+    earnedAchievementCredits,
+    totalPotentialCredits,
     nextMilestone,
   } = progressData;
 
@@ -120,6 +131,15 @@ export default function AchievementsGrid({ stats }: AchievementsGridProps) {
               </span>
               <span className="text-[10px] uppercase font-semibold text-neutral-500 tracking-wider">
                 Hour Badges
+              </span>
+            </div>
+            <div className="px-4 py-3 rounded-2xl bg-violet-950/30 border border-violet-500/30 text-center min-w-[120px]">
+              <span className="text-xl sm:text-2xl font-bold font-mono text-violet-300 flex items-center justify-center gap-1">
+                <Coins className="w-4 h-4 text-amber-400" />
+                {earnedAchievementCredits}
+              </span>
+              <span className="text-[10px] uppercase font-semibold text-violet-300/80 tracking-wider">
+                Badge Credits / {totalPotentialCredits}
               </span>
             </div>
           </div>
@@ -222,6 +242,17 @@ export default function AchievementsGrid({ stats }: AchievementsGridProps) {
         >
           <Play className="w-3.5 h-3.5" />
           <span>Sessions</span>
+        </button>
+        <button
+          onClick={() => setActiveCategory("referrals")}
+          className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all shrink-0 flex items-center gap-1.5 ${
+            activeCategory === "referrals"
+              ? "bg-white text-black shadow-md"
+              : "bg-neutral-900/60 border border-neutral-800 text-neutral-400 hover:text-white"
+          }`}
+        >
+          <Share2 className="w-3.5 h-3.5" />
+          <span>Referrals</span>
         </button>
       </div>
 
@@ -334,6 +365,20 @@ export default function AchievementsGrid({ stats }: AchievementsGridProps) {
                     }`}
                     style={{ width: `${item.percent}%` }}
                   />
+                </div>
+
+                <div className="mt-2.5 flex items-center justify-between text-[11px]">
+                  <span className="text-neutral-500">AI Credits Reward</span>
+                  <span
+                    className={`inline-flex items-center gap-1 font-mono font-bold px-2 py-0.5 rounded-full border ${
+                      isUnlocked
+                        ? "bg-emerald-500/10 text-emerald-300 border-emerald-500/30"
+                        : "bg-amber-500/10 text-amber-300 border-amber-500/30"
+                    }`}
+                  >
+                    <Coins className="w-3 h-3" />
+                    <span>{isUnlocked ? `Earned +${item.creditsReward}` : `+${item.creditsReward} Credits`}</span>
+                  </span>
                 </div>
               </div>
             </div>

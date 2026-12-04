@@ -35,12 +35,20 @@ import {
   Search,
   Filter,
   Radio,
+  Coins,
+  Award,
+  Gift,
 } from "lucide-react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { useTimerStore } from "@/store/timerStore";
 import { gsapFadeIn, gsapStagger, gsapMagnetic, gsapResetMagnetic, gsapAudioWave } from "@/lib/gsap-animations";
 import FormattedContent from "@/components/ai/FormattedContent";
+import CreditsUsageModal from "@/components/ai/CreditsUsageModal";
+import { AI_COSTS } from "@/lib/credit-constants";
+import { syncGuestCredits, checkGuestCredits, consumeGuestCredits } from "@/lib/guest-credits";
 
 type TabType = "coach" | "planner" | "quiz" | "analytics" | "history";
 type HistoryFilter = "all" | "chat" | "planner" | "quiz" | "analytics";
@@ -74,8 +82,31 @@ const DEFAULT_WELCOME_MESSAGE: ChatMessage = {
 };
 
 export default function AIPage() {
-  const { data: session } = useSession();
+  const { data: session, status: authStatus } = useSession();
+  const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<TabType>("coach");
+  const [creditsModalOpen, setCreditsModalOpen] = useState(false);
+
+  const { data: creditsData, refetch: refetchCredits } = useQuery({
+    queryKey: ["credits", session?.user?.email || (authStatus === "loading" ? "loading" : "guest")],
+    enabled: authStatus !== "loading",
+    queryFn: async () => {
+      if (!session?.user) {
+        return syncGuestCredits();
+      }
+      const res = await fetch("/api/credits");
+      if (!res.ok) return null;
+      return res.json();
+    },
+    staleTime: 15 * 1000,
+  });
+
+  const aiCredits = creditsData?.aiCredits ?? 0;
+
+  const refreshCreditsEverywhere = () => {
+    queryClient.invalidateQueries({ queryKey: ["credits"] });
+    refetchCredits();
+  };
 
   // GSAP tab content transition on tab switch
   const tabContainerRef = useRef<HTMLDivElement>(null);
@@ -505,6 +536,17 @@ export default function AIPage() {
       stopAllRecording();
     }
 
+    const coachCost = attachedImage || attachedAudio ? AI_COSTS.COACH_MULTIMODAL : AI_COSTS.COACH_TEXT;
+
+    if (!session?.user) {
+      const guestCheck = checkGuestCredits(coachCost);
+      if (!guestCheck.hasEnough) {
+        toast.error(`You need ${coachCost} AI Credits (balance: ${guestCheck.currentCredits}).`);
+        setCreditsModalOpen(true);
+        return;
+      }
+    }
+
     const userMsg: ChatMessage = {
       id: Date.now().toString(),
       role: "user",
@@ -545,6 +587,29 @@ export default function AIPage() {
       });
 
       const data = await res.json();
+      if (!res.ok) {
+        if (res.status === 402) {
+          setCreditsModalOpen(true);
+        }
+        const errBotMsg: ChatMessage = {
+          id: (Date.now() + 1).toString(),
+          role: "model",
+          content:
+            res.status === 402
+              ? `⚡ **Out of AI Credits!** ${data.error || ""}\n\nVisit **[Achievements](/profile?tab=achievements)** or **[Referrals & Credits](/profile?tab=referrals)** to unlock more free AI Credits.`
+              : data.reply || data.error || "Unable to complete request.",
+          timestamp: new Date(),
+        };
+        setMessages([...newMessages, errBotMsg]);
+        refreshCreditsEverywhere();
+        return;
+      }
+
+      if (!session?.user && !data.isDemo) {
+        consumeGuestCredits(coachCost, imgToSend || audioToSend ? "AI Coach (Image/Voice)" : "AI Coach chat");
+      }
+      refreshCreditsEverywhere();
+
       const botMsg: ChatMessage = {
         id: (Date.now() + 1).toString(),
         role: "model",
@@ -601,6 +666,15 @@ export default function AIPage() {
   const [syncLoading, setSyncLoading] = useState(false);
 
   const handleGeneratePlan = async () => {
+    if (!session?.user) {
+      const guestCheck = checkGuestCredits(AI_COSTS.PLANNER);
+      if (!guestCheck.hasEnough) {
+        toast.error(`Generating a study plan needs ${AI_COSTS.PLANNER} AI Credits.`);
+        setCreditsModalOpen(true);
+        return;
+      }
+    }
+
     setPlannerLoading(true);
     setPlanSynced(false);
     try {
@@ -617,6 +691,16 @@ export default function AIPage() {
         }),
       });
       const data = await res.json();
+      if (!res.ok) {
+        if (res.status === 402) setCreditsModalOpen(true);
+        toast.error(data.error || "Failed to generate study plan.");
+        refreshCreditsEverywhere();
+        return;
+      }
+      if (!session?.user && !data.isDemo) {
+        consumeGuestCredits(AI_COSTS.PLANNER, `AI Study Plan: ${plannerExamTitle}`);
+      }
+      refreshCreditsEverywhere();
       if (data.plan) {
         setGeneratedPlan(data.plan);
 
@@ -694,6 +778,15 @@ export default function AIPage() {
   const [quizSubmitted, setQuizSubmitted] = useState(false);
 
   const handleGenerateQuiz = async () => {
+    if (!session?.user) {
+      const guestCheck = checkGuestCredits(AI_COSTS.QUIZ);
+      if (!guestCheck.hasEnough) {
+        toast.error(`Generating an AI quiz needs ${AI_COSTS.QUIZ} AI Credits.`);
+        setCreditsModalOpen(true);
+        return;
+      }
+    }
+
     setQuizLoading(true);
     setActiveQuiz(null);
     setQuizAnswers({});
@@ -710,6 +803,16 @@ export default function AIPage() {
         }),
       });
       const data = await res.json();
+      if (!res.ok) {
+        if (res.status === 402) setCreditsModalOpen(true);
+        toast.error(data.error || "Failed to generate quiz.");
+        refreshCreditsEverywhere();
+        return;
+      }
+      if (!session?.user && !data.isDemo) {
+        consumeGuestCredits(AI_COSTS.QUIZ, `AI Quiz: ${quizTopic}`);
+      }
+      refreshCreditsEverywhere();
       if (data.quiz) {
         setActiveQuiz(data.quiz);
       }
@@ -766,6 +869,15 @@ export default function AIPage() {
   const [analyticsData, setAnalyticsData] = useState<any>(null);
 
   const handleFetchAnalytics = async () => {
+    if (!session?.user) {
+      const guestCheck = checkGuestCredits(AI_COSTS.ANALYTICS);
+      if (!guestCheck.hasEnough) {
+        toast.error(`AI Performance insights need ${AI_COSTS.ANALYTICS} AI Credits.`);
+        setCreditsModalOpen(true);
+        return;
+      }
+    }
+
     setAnalyticsLoading(true);
     try {
       let clientMetrics = null;
@@ -791,6 +903,16 @@ export default function AIPage() {
         }),
       });
       const data = await res.json();
+      if (!res.ok) {
+        if (res.status === 402) setCreditsModalOpen(true);
+        toast.error(data.error || "Failed to generate AI analytics.");
+        refreshCreditsEverywhere();
+        return;
+      }
+      if (!session?.user && !data.isDemo) {
+        consumeGuestCredits(AI_COSTS.ANALYTICS, "AI Performance Insights");
+      }
+      refreshCreditsEverywhere();
       setAnalyticsData(data);
 
       if (data.insights) {
@@ -846,7 +968,17 @@ export default function AIPage() {
         </div>
 
         {/* Action Controls */}
-        <div className="flex items-center gap-2 self-start sm:self-auto">
+        <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
+          <button
+            type="button"
+            onClick={() => setCreditsModalOpen(true)}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-amber-500/30 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20 transition-all"
+            title="View AI Credit balance, costs, activity history, and ways to earn more"
+          >
+            <Coins className="w-3.5 h-3.5 text-amber-400" />
+            <span className="font-mono font-bold">{aiCredits}</span>
+            <span className="hidden xs:inline">Credits • Usage</span>
+          </button>
           <button
             onClick={() => setActiveTab("history")}
             onMouseMove={(e) => gsapMagnetic(e, 0.2)}
@@ -1236,9 +1368,12 @@ export default function AIPage() {
                   <button
                     type="submit"
                     disabled={coachLoading || (!coachInput.trim() && !attachedImage && !attachedAudio)}
-                    className="p-2 sm:p-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white disabled:opacity-40 disabled:cursor-not-allowed transition-all font-semibold shadow-md shadow-violet-600/20 shrink-0"
-                    title="Send message"
+                    className="px-2.5 sm:px-3 py-2 sm:py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white disabled:opacity-40 disabled:cursor-not-allowed transition-all font-semibold shadow-md shadow-violet-600/20 shrink-0 flex items-center gap-1.5"
+                    title={`Send message (${attachedImage || attachedAudio ? AI_COSTS.COACH_MULTIMODAL : AI_COSTS.COACH_TEXT} AI Credits)`}
                   >
+                    <span className="text-[10px] font-mono font-bold text-amber-200 hidden sm:inline">
+                      {attachedImage || attachedAudio ? AI_COSTS.COACH_MULTIMODAL : AI_COSTS.COACH_TEXT}⚡
+                    </span>
                     <Send className="w-4 h-4" />
                   </button>
                 </form>
@@ -1398,6 +1533,9 @@ export default function AIPage() {
                     <>
                       <Sparkles className="w-4 h-4" />
                       <span>Generate AI Schedule</span>
+                      <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-md bg-black/10 text-neutral-700">
+                        -{AI_COSTS.PLANNER}⚡
+                      </span>
                     </>
                   )}
                 </button>
@@ -1597,6 +1735,9 @@ export default function AIPage() {
                     <>
                       <Sparkles className="w-4 h-4" />
                       <span>Generate 5 Questions</span>
+                      <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-md bg-black/10 text-neutral-700">
+                        -{AI_COSTS.QUIZ}⚡
+                      </span>
                     </>
                   )}
                 </button>
@@ -1769,7 +1910,7 @@ export default function AIPage() {
                 ) : (
                   <>
                     <RotateCcw className="w-3.5 h-3.5" />
-                    <span>Refresh Analysis</span>
+                    <span>Refresh Analysis (-{AI_COSTS.ANALYTICS}⚡)</span>
                   </>
                 )}
               </button>
@@ -2156,6 +2297,15 @@ export default function AIPage() {
         </div>
       )}
 
+      {/* AI Credits & Usage Modal */}
+      <CreditsUsageModal
+        isOpen={creditsModalOpen}
+        onClose={() => setCreditsModalOpen(false)}
+        aiCredits={aiCredits}
+        totalCreditsEarned={creditsData?.totalCreditsEarned}
+        transactions={creditsData?.transactions || []}
+        isGuest={!session?.user}
+      />
     </div>
   );
 }

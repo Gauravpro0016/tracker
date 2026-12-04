@@ -2,14 +2,23 @@
 
 import React, { useState, Suspense } from "react";
 import Link from "next/link";
-import { ArrowLeft, Mail, Loader2, CheckCircle2, ArrowRight, KeyRound } from "lucide-react";
+import {
+  ArrowLeft,
+  Mail,
+  Loader2,
+  CheckCircle2,
+  ArrowRight,
+  KeyRound,
+  AlertTriangle,
+} from "lucide-react";
 import { toast } from "sonner";
 
 function ForgotPasswordForm() {
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
-  const [resetUrl, setResetUrl] = useState<string | null>(null);
+  const [emailSent, setEmailSent] = useState(true);
+  const [devResetUrl, setDevResetUrl] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -29,14 +38,17 @@ function ForgotPasswordForm() {
       const data = await res.json();
 
       if (!res.ok) {
-        throw new Error(data.error || "Failed to process request");
+        throw new Error(data.error || "Failed to send reset link");
       }
 
       setSubmitted(true);
-      if (data.resetUrl) {
-        setResetUrl(data.resetUrl);
+      setEmailSent(Boolean(data.emailSent));
+      setDevResetUrl(data.devResetUrl || null);
+      if (data.emailSent) {
+        toast.success("Reset link sent to your email!");
+      } else {
+        toast.info("SMTP is not configured locally — see notice below.");
       }
-      toast.success("Password reset instructions generated!");
     } catch (err: any) {
       console.error(err);
       toast.error(err.message || "Something went wrong. Please try again.");
@@ -61,7 +73,7 @@ function ForgotPasswordForm() {
           </div>
           <h1 className="text-xl font-bold tracking-tight">Forgot password?</h1>
           <p className="text-xs text-neutral-400 mt-1">
-            No worries! Enter your email and we&apos;ll help you reset your password.
+            Enter your email and we&apos;ll send a secure password reset link to your inbox.
           </p>
         </div>
 
@@ -90,33 +102,39 @@ function ForgotPasswordForm() {
               className="w-full py-2.5 rounded-xl bg-white hover:bg-neutral-200 text-black font-bold text-xs transition-colors flex items-center justify-center gap-2 mt-2 disabled:opacity-50"
             >
               {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-              Send Reset Instructions
+              Send Reset Link via Email
             </button>
           </form>
         ) : (
           <div className="space-y-4 text-center">
-            <div className="p-4 rounded-2xl bg-neutral-900/60 border border-neutral-800 text-left">
-              <div className="flex items-center gap-2 text-xs font-semibold text-white mb-1">
-                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span>Reset link ready</span>
-              </div>
-              <p className="text-[11px] text-neutral-400 leading-relaxed">
-                Instructions have been prepared for <strong className="text-neutral-200">{email}</strong>.
-              </p>
-            </div>
-
-            {resetUrl && (
-              <div className="pt-1">
-                <Link
-                  href={resetUrl}
-                  className="w-full py-2.5 rounded-xl bg-white hover:bg-neutral-200 text-black font-bold text-xs transition-colors flex items-center justify-center gap-2 shadow-lg"
-                >
-                  <span>Reset Password Now</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </Link>
-                <p className="text-[10px] text-neutral-500 mt-2">
-                  (Click above to set your new password)
+            {emailSent ? (
+              <div className="p-4 rounded-2xl bg-emerald-950/20 border border-emerald-800/40 text-left">
+                <div className="flex items-center gap-2 text-xs font-semibold text-white mb-1.5">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span>Check your inbox</span>
+                </div>
+                <p className="text-[11px] text-neutral-300 leading-relaxed">
+                  If an account exists for <strong className="text-white">{email}</strong>, we have emailed a password reset link (valid for 1 hour). Please check your spam folder if you don&apos;t see it within a minute.
                 </p>
+              </div>
+            ) : (
+              <div className="p-4 rounded-2xl bg-amber-950/20 border border-amber-800/40 text-left space-y-2">
+                <div className="flex items-center gap-2 text-xs font-semibold text-amber-300">
+                  <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+                  <span>SMTP not configured in dev</span>
+                </div>
+                <p className="text-[11px] text-neutral-300 leading-relaxed">
+                  Add <code className="text-amber-300">SMTP_HOST</code>, <code className="text-amber-300">SMTP_PORT</code>, <code className="text-amber-300">SMTP_USER</code>, and <code className="text-amber-300">SMTP_PASS</code> in <code className="text-amber-300">.env.local</code> to deliver real emails.
+                </p>
+                {devResetUrl && (
+                  <Link
+                    href={devResetUrl}
+                    className="w-full mt-2 py-2.5 rounded-xl bg-white hover:bg-neutral-200 text-black font-bold text-xs transition-colors flex items-center justify-center gap-2"
+                  >
+                    <span>Open Dev Reset Link</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
+                )}
               </div>
             )}
 
@@ -124,11 +142,11 @@ function ForgotPasswordForm() {
               type="button"
               onClick={() => {
                 setSubmitted(false);
-                setResetUrl(null);
+                setDevResetUrl(null);
               }}
               className="text-xs text-neutral-400 hover:text-white transition-colors"
             >
-              Try another email
+              Try another email or resend
             </button>
           </div>
         )}
@@ -151,4 +169,3 @@ export default function ForgotPasswordPage() {
     </Suspense>
   );
 }
-

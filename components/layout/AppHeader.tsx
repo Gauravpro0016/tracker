@@ -4,12 +4,13 @@ import React from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { useQuery } from "@tanstack/react-query";
-import { Menu, Maximize, Flame, Play, Pause, Headphones, Youtube } from "lucide-react";
+import { Menu, Maximize, Flame, Play, Pause, Headphones, Youtube, Coins } from "lucide-react";
 import { useTimerStore } from "@/store/timerStore";
 import { useMusicStore } from "@/store/musicStore";
 import { formatTime } from "@/lib/utils";
 import { getStorageItem } from "@/lib/storage";
 import { calculateStreaks } from "@/lib/streak";
+import { syncGuestCredits } from "@/lib/guest-credits";
 import AmbientAudioControl from "./AmbientAudioControl";
 
 function SpotifyIcon({ className = "w-3.5 h-3.5" }: { className?: string }) {
@@ -62,6 +63,23 @@ export default function AppHeader({ setMobileOpen, toggleFullscreen }: HeaderPro
   });
 
   const currentStreak = analytics?.streak?.currentStreak || 0;
+
+  // Live AI Credits query (updates immediately on session save or AI usage)
+  const { data: creditsData } = useQuery({
+    queryKey: ["credits", session?.user?.email || (authStatus === "loading" ? "loading" : "guest")],
+    enabled: authStatus !== "loading",
+    queryFn: async () => {
+      if (!session?.user) {
+        return syncGuestCredits();
+      }
+      const res = await fetch("/api/credits");
+      if (!res.ok) return { aiCredits: 50 };
+      return res.json();
+    },
+    staleTime: 20 * 1000,
+  });
+
+  const aiCredits = creditsData?.aiCredits ?? 0;
 
   // Calculate live preview seconds for header pill
   let displaySeconds = 0;
@@ -141,6 +159,16 @@ export default function AppHeader({ setMobileOpen, toggleFullscreen }: HeaderPro
 
         {/* Ambient sound widget */}
         <AmbientAudioControl />
+
+        {/* AI Credits pill */}
+        <Link
+          href="/ai"
+          className="flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-xl border border-amber-500/25 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 text-xs font-semibold transition-all shadow-sm shrink-0"
+          title={`Available AI Credits: ${aiCredits} (Click to use in AI Coach)`}
+        >
+          <Coins className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+          <span className="font-mono font-bold text-white text-xs">{aiCredits}</span>
+        </Link>
 
         {/* Streak icon & count */}
         <Link

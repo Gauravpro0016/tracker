@@ -155,7 +155,7 @@ export default function ContactSupportPage() {
                     Send Another Message
                   </button>
                   <Link
-                    href="/"
+                    href="/timer"
                     className="px-5 py-2.5 rounded-xl bg-white text-black font-bold text-xs hover:bg-neutral-200 transition-colors"
                   >
                     Return to Timer
@@ -298,10 +298,10 @@ export default function ContactSupportPage() {
             </p>
             <div className="p-3 rounded-xl bg-neutral-900 border border-neutral-800 flex items-center justify-between">
               <span className="text-xs font-mono text-neutral-200">
-                support@focusdesk.app
+                focusdeskss@gmail.com
               </span>
               <a
-                href="mailto:support@focusdesk.app"
+                href="mailto:focusdeskss@gmail.com"
                 className="text-xs font-bold text-white hover:underline flex items-center gap-1"
               >
                 <span>Email</span>

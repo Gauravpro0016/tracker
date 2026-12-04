@@ -5,6 +5,7 @@ import { getAuthenticatedUser } from "@/lib/auth-user";
 import connectToDatabase from "@/lib/mongodb";
 import PlannerItem from "@/models/PlannerItem";
 import Exam from "@/models/Exam";
+import { AI_COSTS, checkUserCredits, consumeAICredits } from "@/lib/credits";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +22,22 @@ export async function POST(req: NextRequest) {
     } = body;
 
     const gemini = getGeminiClient();
+    const session = await auth();
+    const authUser = session?.user ? await getAuthenticatedUser(session) : null;
+
+    if (gemini && authUser && !saveToPlanner) {
+      const creditCheck = await checkUserCredits(authUser._id, AI_COSTS.PLANNER);
+      if (!creditCheck.hasEnough) {
+        return NextResponse.json(
+          {
+            error: `Generating an AI Study Plan requires ${AI_COSTS.PLANNER} AI Credits (balance: ${creditCheck.currentCredits}). Earn more from Achievements or Referrals!`,
+            code: "INSUFFICIENT_CREDITS",
+            remainingCredits: creditCheck.currentCredits,
+          },
+          { status: 402 }
+        );
+      }
+    }
 
     // Calculate dates
     const today = new Date();
@@ -176,12 +193,23 @@ Only output the valid JSON.`;
       }
     }
 
+    let remainingCredits: number | undefined;
+    if (gemini && authUser && !saveToPlanner) {
+      const deducted = await consumeAICredits(
+        authUser._id,
+        AI_COSTS.PLANNER,
+        `Generated AI Study Plan: ${examTitle}`
+      );
+      remainingCredits = deducted.remainingCredits;
+    }
+
     return NextResponse.json({
       plan: generatedPlan,
       savedToDb,
       savedCount,
       examId,
       isDemo: !gemini,
+      remainingCredits,
     });
   } catch (error: any) {
     console.error("AI Planner Error:", error);

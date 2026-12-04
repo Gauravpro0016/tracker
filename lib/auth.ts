@@ -4,8 +4,61 @@ import Credentials from "next-auth/providers/credentials";
 import Google from "next-auth/providers/google";
 import bcrypt from "bcryptjs";
 import mongoose from "mongoose";
+import { cookies } from "next/headers";
 import connectToDatabase from "@/lib/mongodb";
 import User from "@/models/User";
+import Subject from "@/models/Subject";
+import CreditTransaction from "@/models/CreditTransaction";
+import { generateUniqueReferralCode, applyReferralCode, REWARDS } from "@/lib/credits";
+
+async function readPendingReferralCookie(): Promise<string> {
+  try {
+    const cookieStore = await cookies();
+    return cookieStore.get("focusdesk_ref")?.value?.trim() || "";
+  } catch {
+    return "";
+  }
+}
+
+async function provisionNewOAuthUser(params: {
+  name: string;
+  email: string;
+  avatar: string;
+}) {
+  const baseName = params.name || "Focus User";
+  const username =
+    (baseName.toLowerCase().replace(/[^a-z0-9]/g, "") || "scholar") +
+    Math.floor(1000 + Math.random() * 9000);
+  const referralCode = await generateUniqueReferralCode(username);
+
+  const dbUser = await User.create({
+    name: baseName,
+    email: params.email.toLowerCase(),
+    username,
+    avatar: params.avatar || "",
+    referralCode,
+    aiCredits: REWARDS.STARTER_CREDITS,
+    totalCreditsEarned: REWARDS.STARTER_CREDITS,
+    onboardingCompleted: false,
+  });
+
+  await Promise.all([
+    CreditTransaction.create({
+      userId: dbUser._id,
+      amount: REWARDS.STARTER_CREDITS,
+      type: "starter",
+      reason: "Welcome starter AI Credits",
+    }),
+    Subject.insertMany([
+      { userId: dbUser._id, name: "Deep Work", color: "#ffffff", icon: "zap" },
+      { userId: dbUser._id, name: "Coding", color: "#3b82f6", icon: "code" },
+      { userId: dbUser._id, name: "Reading", color: "#10b981", icon: "book" },
+      { userId: dbUser._id, name: "Mathematics", color: "#f59e0b", icon: "sigma" },
+    ]),
+  ]);
+
+  return dbUser;
+}
 
 export const authConfig: NextAuthConfig = {
   providers: [
@@ -41,6 +94,14 @@ export const authConfig: NextAuthConfig = {
             return null;
           }
 
+          // Automatically apply any pending referral cookie when signing in
+          if (!user.referredBy) {
+            const refCookie = await readPendingReferralCookie();
+            if (refCookie) {
+              await applyReferralCode(user._id, refCookie).catch(() => {});
+            }
+          }
+
           return {
             id: user._id.toString(),
             name: user.name,
@@ -70,21 +131,24 @@ export const authConfig: NextAuthConfig = {
         try {
           await connectToDatabase();
           let dbUser = await User.findOne({ email: user.email?.toLowerCase() });
-          if (!dbUser) {
-            const baseName = user.name || "Focus User";
-            const username =
-              baseName.toLowerCase().replace(/[^a-z0-9]/g, "") +
-              Math.floor(1000 + Math.random() * 9000);
-            dbUser = await User.create({
-              name: baseName,
-              email: user.email?.toLowerCase(),
-              username,
+          if (!dbUser && user.email) {
+            dbUser = await provisionNewOAuthUser({
+              name: user.name || "Focus User",
+              email: user.email,
               avatar: user.image || "",
             });
           }
-          user.id = dbUser._id.toString();
-          (user as any).username = dbUser.username;
-          user.image = dbUser.avatar || user.image;
+          if (dbUser && !dbUser.referredBy) {
+            const refCookie = await readPendingReferralCookie();
+            if (refCookie) {
+              await applyReferralCode(dbUser._id, refCookie).catch(() => {});
+            }
+          }
+          if (dbUser) {
+            user.id = dbUser._id.toString();
+            (user as any).username = dbUser.username;
+            user.image = dbUser.avatar || user.image;
+          }
           return true;
         } catch (e) {
           console.error("Google signIn error:", e);
@@ -107,16 +171,17 @@ export const authConfig: NextAuthConfig = {
           await connectToDatabase();
           let dbUser = await User.findOne({ email: (token.email as string).toLowerCase() });
           if (!dbUser) {
-            const baseName = (token.name as string) || "Focus User";
-            const username =
-              baseName.toLowerCase().replace(/[^a-z0-9]/g, "") +
-              Math.floor(1000 + Math.random() * 9000);
-            dbUser = await User.create({
-              name: baseName,
-              email: (token.email as string).toLowerCase(),
-              username,
+            dbUser = await provisionNewOAuthUser({
+              name: (token.name as string) || "Focus User",
+              email: token.email as string,
               avatar: (token.picture as string) || (token.image as string) || "",
             });
+          }
+          if (dbUser && !dbUser.referredBy) {
+            const refCookie = await readPendingReferralCookie();
+            if (refCookie) {
+              await applyReferralCode(dbUser._id, refCookie).catch(() => {});
+            }
           }
           if (dbUser) {
             token.id = dbUser._id.toString();

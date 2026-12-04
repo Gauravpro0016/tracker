@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getGeminiClient, GeneratedQuiz, fileToGenerativePart, runGeminiWithFallback } from "@/lib/ai-service";
+import { auth } from "@/lib/auth";
+import { getAuthenticatedUser } from "@/lib/auth-user";
+import { AI_COSTS, checkUserCredits, consumeAICredits } from "@/lib/credits";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +17,22 @@ export async function POST(req: NextRequest) {
     } = body;
 
     const gemini = getGeminiClient();
+    const session = await auth();
+    const authUser = session?.user ? await getAuthenticatedUser(session) : null;
+
+    if (gemini && authUser) {
+      const creditCheck = await checkUserCredits(authUser._id, AI_COSTS.QUIZ);
+      if (!creditCheck.hasEnough) {
+        return NextResponse.json(
+          {
+            error: `Generating an AI Quiz requires ${AI_COSTS.QUIZ} AI Credits (balance: ${creditCheck.currentCredits}). Earn more from Achievements or Referrals!`,
+            code: "INSUFFICIENT_CREDITS",
+            remainingCredits: creditCheck.currentCredits,
+          },
+          { status: 402 }
+        );
+      }
+    }
 
     let generatedQuiz: GeneratedQuiz;
 
@@ -142,9 +161,20 @@ Only return valid JSON.`;
       );
     }
 
+    let remainingCredits: number | undefined;
+    if (gemini && authUser) {
+      const deducted = await consumeAICredits(
+        authUser._id,
+        AI_COSTS.QUIZ,
+        `Generated AI Quiz: ${topic}`
+      );
+      remainingCredits = deducted.remainingCredits;
+    }
+
     return NextResponse.json({
       quiz: generatedQuiz,
       isDemo: !gemini,
+      remainingCredits,
     });
   } catch (error: any) {
     console.error("AI Quiz Error:", error);

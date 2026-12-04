@@ -2,10 +2,23 @@ export interface Achievement {
   id: string;
   title: string;
   description: string;
-  category: "hours" | "streak" | "sessions";
+  category: "hours" | "streak" | "sessions" | "referrals";
   target: number;
   unit: string;
-  iconName: "Clock" | "Zap" | "Award" | "Trophy" | "Flame" | "Crown" | "Sparkles" | "Diamond" | "Play" | "CheckCircle2";
+  creditsReward: number;
+  iconName:
+    | "Clock"
+    | "Zap"
+    | "Award"
+    | "Trophy"
+    | "Flame"
+    | "Crown"
+    | "Sparkles"
+    | "Diamond"
+    | "Play"
+    | "CheckCircle2"
+    | "Share2"
+    | "Users";
   tier: "bronze" | "silver" | "gold" | "platinum" | "diamond";
   badgeBg: string;
   badgeBorder: string;
@@ -21,6 +34,7 @@ export const ACHIEVEMENTS_LIST: Achievement[] = [
     category: "hours",
     target: 1,
     unit: "hrs",
+    creditsReward: 25,
     iconName: "Clock",
     tier: "bronze",
     badgeBg: "bg-amber-950/30",
@@ -34,6 +48,7 @@ export const ACHIEVEMENTS_LIST: Achievement[] = [
     category: "hours",
     target: 5,
     unit: "hrs",
+    creditsReward: 35,
     iconName: "Zap",
     tier: "bronze",
     badgeBg: "bg-amber-900/30",
@@ -47,6 +62,7 @@ export const ACHIEVEMENTS_LIST: Achievement[] = [
     category: "hours",
     target: 10,
     unit: "hrs",
+    creditsReward: 50,
     iconName: "Award",
     tier: "silver",
     badgeBg: "bg-slate-900/60",
@@ -60,6 +76,7 @@ export const ACHIEVEMENTS_LIST: Achievement[] = [
     category: "hours",
     target: 25,
     unit: "hrs",
+    creditsReward: 75,
     iconName: "Trophy",
     tier: "silver",
     badgeBg: "bg-cyan-950/40",
@@ -73,6 +90,7 @@ export const ACHIEVEMENTS_LIST: Achievement[] = [
     category: "hours",
     target: 50,
     unit: "hrs",
+    creditsReward: 100,
     iconName: "Flame",
     tier: "gold",
     badgeBg: "bg-amber-900/40",
@@ -86,6 +104,7 @@ export const ACHIEVEMENTS_LIST: Achievement[] = [
     category: "hours",
     target: 100,
     unit: "hrs",
+    creditsReward: 150,
     iconName: "Crown",
     tier: "gold",
     badgeBg: "bg-yellow-950/50",
@@ -99,6 +118,7 @@ export const ACHIEVEMENTS_LIST: Achievement[] = [
     category: "hours",
     target: 250,
     unit: "hrs",
+    creditsReward: 250,
     iconName: "Sparkles",
     tier: "platinum",
     badgeBg: "bg-purple-950/50",
@@ -112,6 +132,7 @@ export const ACHIEVEMENTS_LIST: Achievement[] = [
     category: "hours",
     target: 500,
     unit: "hrs",
+    creditsReward: 350,
     iconName: "Award",
     tier: "platinum",
     badgeBg: "bg-indigo-950/50",
@@ -125,6 +146,7 @@ export const ACHIEVEMENTS_LIST: Achievement[] = [
     category: "hours",
     target: 1000,
     unit: "hrs",
+    creditsReward: 600,
     iconName: "Diamond",
     tier: "diamond",
     badgeBg: "bg-sky-950/50",
@@ -140,6 +162,7 @@ export const ACHIEVEMENTS_LIST: Achievement[] = [
     category: "streak",
     target: 3,
     unit: "days",
+    creditsReward: 30,
     iconName: "Flame",
     tier: "bronze",
     badgeBg: "bg-amber-950/30",
@@ -153,6 +176,7 @@ export const ACHIEVEMENTS_LIST: Achievement[] = [
     category: "streak",
     target: 7,
     unit: "days",
+    creditsReward: 60,
     iconName: "Flame",
     tier: "silver",
     badgeBg: "bg-slate-900/60",
@@ -166,6 +190,7 @@ export const ACHIEVEMENTS_LIST: Achievement[] = [
     category: "streak",
     target: 14,
     unit: "days",
+    creditsReward: 120,
     iconName: "Flame",
     tier: "gold",
     badgeBg: "bg-amber-900/40",
@@ -179,6 +204,7 @@ export const ACHIEVEMENTS_LIST: Achievement[] = [
     category: "streak",
     target: 30,
     unit: "days",
+    creditsReward: 250,
     iconName: "Crown",
     tier: "platinum",
     badgeBg: "bg-purple-950/50",
@@ -192,6 +218,7 @@ export const ACHIEVEMENTS_LIST: Achievement[] = [
     category: "streak",
     target: 100,
     unit: "days",
+    creditsReward: 500,
     iconName: "Diamond",
     tier: "diamond",
     badgeBg: "bg-sky-950/50",
@@ -207,6 +234,7 @@ export const ACHIEVEMENTS_LIST: Achievement[] = [
     category: "sessions",
     target: 1,
     unit: "sessions",
+    creditsReward: 25,
     iconName: "Play",
     tier: "bronze",
     badgeBg: "bg-amber-950/30",
@@ -220,6 +248,7 @@ export const ACHIEVEMENTS_LIST: Achievement[] = [
     category: "sessions",
     target: 10,
     unit: "sessions",
+    creditsReward: 50,
     iconName: "CheckCircle2",
     tier: "silver",
     badgeBg: "bg-slate-900/60",
@@ -233,6 +262,7 @@ export const ACHIEVEMENTS_LIST: Achievement[] = [
     category: "sessions",
     target: 50,
     unit: "sessions",
+    creditsReward: 120,
     iconName: "Sparkles",
     tier: "gold",
     badgeBg: "bg-amber-900/40",
@@ -246,11 +276,42 @@ export const ACHIEVEMENTS_LIST: Achievement[] = [
     category: "sessions",
     target: 100,
     unit: "sessions",
+    creditsReward: 300,
     iconName: "Trophy",
     tier: "diamond",
     badgeBg: "bg-sky-950/50",
     badgeBorder: "border-sky-400/70",
     badgeColor: "text-sky-300",
+  },
+
+  // 4. Referral Milestones (1, 5 referrals)
+  {
+    id: "referrals-1",
+    title: "Study Buddy",
+    description: "Invite your first friend to FocusDesk using your referral link.",
+    category: "referrals",
+    target: 1,
+    unit: "referrals",
+    creditsReward: 50,
+    iconName: "Share2",
+    tier: "silver",
+    badgeBg: "bg-violet-950/40",
+    badgeBorder: "border-violet-500/50",
+    badgeColor: "text-violet-300",
+  },
+  {
+    id: "referrals-5",
+    title: "Scholar Ambassador",
+    description: "Grow the focus community by inviting 5 friends.",
+    category: "referrals",
+    target: 5,
+    unit: "referrals",
+    creditsReward: 250,
+    iconName: "Users",
+    tier: "gold",
+    badgeBg: "bg-amber-900/40",
+    badgeBorder: "border-amber-500/60",
+    badgeColor: "text-amber-300",
   },
 ];
 
@@ -266,17 +327,21 @@ export function calculateAchievementsProgress(stats: {
   currentStreak?: number;
   longestStreak?: number;
   totalSessions?: number;
+  referralCount?: number;
 }): {
   achievements: UserAchievementStatus[];
   totalUnlocked: number;
   totalAvailable: number;
   hoursUnlocked: number;
   totalHoursMilestones: number;
+  earnedAchievementCredits: number;
+  totalPotentialCredits: number;
   nextMilestone: UserAchievementStatus | null;
 } {
   const totalHours = stats.totalHours || 0;
   const bestStreak = Math.max(stats.currentStreak || 0, stats.longestStreak || 0);
   const totalSessions = stats.totalSessions || 0;
+  const referralCount = stats.referralCount || 0;
 
   const results: UserAchievementStatus[] = ACHIEVEMENTS_LIST.map((ach) => {
     let currentValue = 0;
@@ -286,6 +351,8 @@ export function calculateAchievementsProgress(stats: {
       currentValue = bestStreak;
     } else if (ach.category === "sessions") {
       currentValue = totalSessions;
+    } else if (ach.category === "referrals") {
+      currentValue = referralCount;
     }
 
     const unlocked = currentValue >= ach.target;
@@ -301,9 +368,19 @@ export function calculateAchievementsProgress(stats: {
     };
   });
 
-  const totalUnlocked = results.filter((a) => a.unlocked).length;
+  const unlockedList = results.filter((a) => a.unlocked);
+  const totalUnlocked = unlockedList.length;
   const hoursAchievements = results.filter((a) => a.category === "hours");
   const hoursUnlocked = hoursAchievements.filter((a) => a.unlocked).length;
+
+  const earnedAchievementCredits = unlockedList.reduce(
+    (sum, a) => sum + a.creditsReward,
+    0
+  );
+  const totalPotentialCredits = results.reduce(
+    (sum, a) => sum + a.creditsReward,
+    0
+  );
 
   // The next nearest locked milestone (prioritizing hours)
   const nextMilestone =
@@ -317,7 +394,8 @@ export function calculateAchievementsProgress(stats: {
     totalAvailable: results.length,
     hoursUnlocked,
     totalHoursMilestones: hoursAchievements.length,
+    earnedAchievementCredits,
+    totalPotentialCredits,
     nextMilestone,
   };
 }
-

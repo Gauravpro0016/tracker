@@ -17,6 +17,8 @@ import {
   Target,
   ListTodo,
   Trophy,
+  FileBarChart,
+  Gift,
 } from "lucide-react";
 import {
   BarChart,
@@ -163,7 +165,7 @@ export default function DashboardPage() {
         </div>
 
         <Link
-          href="/"
+          href="/timer"
           className="self-start md:self-center px-5 sm:px-6 py-3 sm:py-3.5 rounded-2xl bg-white hover:bg-neutral-200 text-black font-bold text-xs sm:text-sm transition-all flex items-center gap-2 active:scale-95 shadow-lg shrink-0"
         >
           <Play className="w-4 h-4 fill-black" />
@@ -305,7 +307,7 @@ export default function DashboardPage() {
                 <ListTodo className="w-4 h-4 text-neutral-400" />
                 <span>Today's Tasks</span>
               </h3>
-              <Link href="/" className="text-xs text-neutral-400 hover:text-white">
+              <Link href="/timer" className="text-xs text-neutral-400 hover:text-white">
                 View all
               </Link>
             </div>
@@ -340,7 +342,7 @@ export default function DashboardPage() {
           </div>
 
           <Link
-            href="/"
+            href="/timer"
             className="w-full mt-4 py-2 rounded-xl border border-neutral-800 bg-neutral-900/60 hover:bg-neutral-900 text-neutral-300 text-xs font-semibold text-center block transition-colors"
           >
             Manage Focus Tasks
@@ -348,28 +350,64 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* Global Rankings Banner */}
-      <div className="p-4 sm:p-5 rounded-2xl bg-neutral-950/70 border border-neutral-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 shrink-0">
-            <Trophy className="w-5 h-5" />
+      {/* Global Rankings, Weekly Report & Referral Sharing Strip */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="p-4 sm:p-5 rounded-2xl bg-neutral-950/70 border border-neutral-800 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 shrink-0">
+              <Trophy className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <h4 className="text-sm font-bold text-white truncate">Scholar Rankings</h4>
+              <p className="text-[11px] text-neutral-400 truncate">Global study leaderboard</p>
+            </div>
           </div>
-          <div>
-            <h4 className="text-sm font-bold text-white flex items-center gap-2">
-              <span>Scholar Rankings & Leaderboard</span>
-            </h4>
-            <p className="text-xs text-neutral-400">
-              See where you stand among top scholars worldwide this week.
-            </p>
-          </div>
+          <Link
+            href="/leaderboard"
+            className="px-3 py-2 rounded-xl bg-neutral-900 hover:bg-neutral-800 border border-neutral-700 text-xs font-bold text-white transition-all flex items-center gap-1 shrink-0"
+          >
+            <span>Rankings</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
         </div>
-        <Link
-          href="/leaderboard"
-          className="px-4 py-2 rounded-xl bg-neutral-900 hover:bg-neutral-800 border border-neutral-700 text-xs font-bold text-white transition-all flex items-center justify-center gap-1.5 shrink-0"
-        >
-          <span>View Rankings</span>
-          <ArrowRight className="w-3.5 h-3.5" />
-        </Link>
+
+        <div className="p-4 sm:p-5 rounded-2xl bg-neutral-950/70 border border-neutral-800 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 shrink-0">
+              <FileBarChart className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <h4 className="text-sm font-bold text-white truncate">Weekly Study Report</h4>
+              <p className="text-[11px] text-neutral-400 truncate">Consistency grade &amp; digest</p>
+            </div>
+          </div>
+          <Link
+            href="/report"
+            className="px-3 py-2 rounded-xl bg-neutral-900 hover:bg-neutral-800 border border-neutral-700 text-xs font-bold text-white transition-all flex items-center gap-1 shrink-0"
+          >
+            <span>Open</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+
+        <div className="p-4 sm:p-5 rounded-2xl bg-neutral-950/70 border border-neutral-800 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-violet-500/10 border border-violet-500/20 flex items-center justify-center text-violet-400 shrink-0">
+              <Gift className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <h4 className="text-sm font-bold text-white truncate">Refer &amp; Earn Credits</h4>
+              <p className="text-[11px] text-neutral-400 truncate">+100 AI Credits per friend</p>
+            </div>
+          </div>
+          <Link
+            href="/profile?tab=referrals"
+            className="px-3 py-2 rounded-xl bg-neutral-900 hover:bg-neutral-800 border border-neutral-700 text-xs font-bold text-white transition-all flex items-center gap-1 shrink-0"
+          >
+            <span>Share</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
       </div>
 
       {/* Bottom Grid: Recent Sessions & Upcoming Planner Items */}
@@ -475,7 +513,7 @@ export default function DashboardPage() {
                   </p>
                 </div>
                 <Link
-                  href="/"
+                  href="/timer"
                   className="px-2.5 py-1 rounded-lg bg-neutral-800 hover:bg-white hover:text-black font-semibold text-[11px] transition-colors"
                 >
                   Start

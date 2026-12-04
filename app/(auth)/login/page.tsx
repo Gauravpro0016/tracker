@@ -1,20 +1,33 @@
 "use client";
 
-import React, { useState, Suspense } from "react";
+import React, { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
-import { ArrowLeft, Lock, Mail, Loader2, Sparkles } from "lucide-react";
+import { ArrowLeft, Lock, Mail, Loader2, Sparkles, Gift } from "lucide-react";
 import { toast } from "sonner";
+import BrandLogo from "@/components/layout/BrandLogo";
+import { savePendingReferral, getPendingReferral } from "@/lib/referral-client";
 
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const callbackUrl = searchParams.get("callbackUrl") || "/";
+  const callbackUrl = searchParams.get("callbackUrl") || "/timer";
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [pendingRef, setPendingRef] = useState("");
+
+  useEffect(() => {
+    const queryRef = searchParams.get("ref");
+    if (queryRef) {
+      setPendingRef(savePendingReferral(queryRef));
+    } else {
+      const saved = getPendingReferral();
+      if (saved) setPendingRef(saved);
+    }
+  }, [searchParams]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -51,18 +64,24 @@ function LoginForm() {
         href="/"
         className="absolute top-4 left-4 sm:top-6 sm:left-6 flex items-center gap-2 text-xs font-medium text-neutral-400 hover:text-white transition-colors"
       >
-        <ArrowLeft className="w-4 h-4" /> Back to Timer
+        <ArrowLeft className="w-4 h-4" /> Back to Home
       </Link>
 
       <div className="w-full max-w-sm p-5 sm:p-8 rounded-3xl bg-neutral-950/80 border border-neutral-800 backdrop-blur-xl shadow-2xl">
         <div className="text-center mb-6">
-          <div className="w-10 h-10 rounded-2xl bg-white text-black font-black flex items-center justify-center mx-auto mb-3">
-            FD
-          </div>
+          <BrandLogo className="w-11 h-11 rounded-2xl mx-auto mb-3 shadow-lg" />
           <h1 className="text-xl font-bold tracking-tight">Welcome back</h1>
           <p className="text-xs text-neutral-400 mt-1">
             Sign in to sync your study logs, streak, and themes
           </p>
+          {pendingRef && (
+            <div className="mt-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-violet-950/50 border border-violet-500/40 text-[11px] text-violet-200">
+              <Gift className="w-3.5 h-3.5 text-violet-400 shrink-0" />
+              <span>
+                Referral <strong className="font-mono">{pendingRef}</strong> active (+50 AI Credits)
+              </span>
+            </div>
+          )}
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -129,7 +148,10 @@ function LoginForm() {
 
         <button
           type="button"
-          onClick={() => signIn("google", { callbackUrl })}
+          onClick={() => {
+            if (pendingRef) savePendingReferral(pendingRef);
+            signIn("google", { callbackUrl });
+          }}
           className="w-full py-2.5 rounded-xl bg-neutral-900/60 hover:bg-neutral-800/80 border border-neutral-800 text-xs font-semibold text-white transition-colors flex items-center justify-center gap-2.5 shadow-sm"
         >
           <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
@@ -162,7 +184,7 @@ function LoginForm() {
 
         <div className="mt-3 text-center">
           <Link
-            href="/"
+            href="/timer"
             className="text-[11px] text-neutral-500 hover:text-neutral-300 flex items-center justify-center gap-1.5"
           >
             <Sparkles className="w-3 h-3 text-amber-400" />

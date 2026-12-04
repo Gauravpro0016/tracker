@@ -5,6 +5,7 @@ import { getAuthenticatedUser } from "@/lib/auth-user";
 import connectToDatabase from "@/lib/mongodb";
 import StudySession from "@/models/StudySession";
 import { calculateStreaks } from "@/lib/streak";
+import { AI_COSTS, checkUserCredits, consumeAICredits } from "@/lib/credits";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +25,20 @@ export async function POST(req: NextRequest) {
 
     const session = await auth();
     const user = await getAuthenticatedUser(session);
+
+    if (gemini && user) {
+      const creditCheck = await checkUserCredits(user._id, AI_COSTS.ANALYTICS);
+      if (!creditCheck.hasEnough) {
+        return NextResponse.json(
+          {
+            error: `AI Analytics insights require ${AI_COSTS.ANALYTICS} AI Credits (balance: ${creditCheck.currentCredits}). Earn more via Study Milestones or Referrals!`,
+            code: "INSUFFICIENT_CREDITS",
+            remainingCredits: creditCheck.currentCredits,
+          },
+          { status: 402 }
+        );
+      }
+    }
 
     if (user) {
       await connectToDatabase();
@@ -125,6 +140,16 @@ Only return valid JSON.`;
       );
     }
 
+    let remainingCredits: number | undefined;
+    if (gemini && user) {
+      const deducted = await consumeAICredits(
+        user._id,
+        AI_COSTS.ANALYTICS,
+        "Generated AI Performance Coach Report"
+      );
+      remainingCredits = deducted.remainingCredits;
+    }
+
     return NextResponse.json({
       insights,
       metrics: {
@@ -135,6 +160,7 @@ Only return valid JSON.`;
         subjectBreakdown,
       },
       isDemo: !gemini,
+      remainingCredits,
     });
   } catch (error: any) {
     console.error("AI Analytics Error:", error);

@@ -12,6 +12,14 @@ export interface IUser extends Document {
   timezone: string;
   educationLevel?: string;
   targetExam?: string;
+  onboardingCompleted: boolean;
+  dailyGoalMinutes: number;
+  referralCode?: string;
+  referredBy?: mongoose.Types.ObjectId | null;
+  referralCount: number;
+  aiCredits: number;
+  totalCreditsEarned: number;
+  unlockedAchievementRewards: string[];
   theme: {
     preset: string;
     backgroundColor: string;
@@ -67,6 +75,14 @@ const UserSchema = new Schema<IUser>(
     timezone: { type: String, default: "UTC" },
     educationLevel: { type: String, default: "" },
     targetExam: { type: String, default: "" },
+    onboardingCompleted: { type: Boolean, default: false },
+    dailyGoalMinutes: { type: Number, default: 120 },
+    referralCode: { type: String, unique: true, sparse: true, uppercase: true, trim: true },
+    referredBy: { type: Schema.Types.ObjectId, ref: "User", default: null },
+    referralCount: { type: Number, default: 0 },
+    aiCredits: { type: Number, default: 50 },
+    totalCreditsEarned: { type: Number, default: 50 },
+    unlockedAchievementRewards: { type: [String], default: [] },
     theme: {
       preset: { type: String, default: "black-white" },
       backgroundColor: { type: String, default: "#000000" },
@@ -123,4 +139,3 @@ if (mongoose.models.User) {
 
 export const User: Model<IUser> = mongoose.model<IUser>("User", UserSchema);
 export default User;
-

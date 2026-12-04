@@ -147,7 +147,7 @@ export default function LeaderboardPage() {
                   )}
                 </div>
                 <Link
-                  href="/"
+                  href="/timer"
                   className="inline-flex items-center gap-1 text-[11px] font-bold text-neutral-400 hover:text-white mt-1 underline underline-offset-4"
                 >
                   Start Focus Timer <ArrowUpRight className="w-3 h-3" />

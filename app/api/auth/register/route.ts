@@ -3,7 +3,13 @@ import bcrypt from "bcryptjs";
 import connectToDatabase from "@/lib/mongodb";
 import User from "@/models/User";
 import Subject from "@/models/Subject";
+import CreditTransaction from "@/models/CreditTransaction";
 import { registerSchema } from "@/lib/validators";
+import {
+  generateUniqueReferralCode,
+  applyReferralCode,
+  REWARDS,
+} from "@/lib/credits";
 
 export async function POST(req: NextRequest) {
   try {
@@ -18,6 +24,7 @@ export async function POST(req: NextRequest) {
     }
 
     const { name, username, email, password } = parsed.data;
+    const rawReferralCode = typeof body.referralCode === "string" ? body.referralCode.trim() : "";
 
     await connectToDatabase();
 
@@ -38,6 +45,7 @@ export async function POST(req: NextRequest) {
     }
 
     const passwordHash = await bcrypt.hash(password, 10);
+    const referralCode = await generateUniqueReferralCode(username);
 
     const user = await User.create({
       name,
@@ -45,6 +53,11 @@ export async function POST(req: NextRequest) {
       email: email.toLowerCase(),
       passwordHash,
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+      onboardingCompleted: false,
+      dailyGoalMinutes: 120,
+      referralCode,
+      aiCredits: REWARDS.STARTER_CREDITS,
+      totalCreditsEarned: REWARDS.STARTER_CREDITS,
       theme: {
         preset: "black-white",
         backgroundColor: "#000000",
@@ -83,6 +96,24 @@ export async function POST(req: NextRequest) {
       },
     });
 
+    await CreditTransaction.create({
+      userId: user._id,
+      amount: REWARDS.STARTER_CREDITS,
+      type: "starter",
+      reason: "Welcome starter AI Credits",
+    });
+
+    // Apply referral reward if signed up via referral link or code
+    let referralApplied = false;
+    let referralError: string | undefined;
+    if (rawReferralCode) {
+      const refResult = await applyReferralCode(user._id, rawReferralCode);
+      referralApplied = refResult.applied;
+      if (!refResult.applied) {
+        referralError = refResult.error;
+      }
+    }
+
     // Create default subjects
     await Subject.insertMany([
       { userId: user._id, name: "Deep Work", color: "#ffffff", icon: "zap" },
@@ -91,14 +122,20 @@ export async function POST(req: NextRequest) {
       { userId: user._id, name: "Mathematics", color: "#f59e0b", icon: "sigma" },
     ]);
 
+    const freshUser = await User.findById(user._id).lean();
+
     return NextResponse.json(
       {
         message: "User registered successfully",
+        referralApplied,
+        referralError,
         user: {
           id: user._id.toString(),
           name: user.name,
           username: user.username,
           email: user.email,
+          referralCode: user.referralCode,
+          aiCredits: freshUser?.aiCredits ?? user.aiCredits,
         },
       },
       { status: 201 }
@@ -111,4 +148,3 @@ export async function POST(req: NextRequest) {
     );
   }
 }
-

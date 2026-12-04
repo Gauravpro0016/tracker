@@ -23,6 +23,9 @@ import {
   Sparkles,
   Share2,
   ExternalLink,
+  Coins,
+  Gift,
+  Rocket,
 } from "lucide-react";
 import { toast } from "sonner";
 import { formatTime } from "@/lib/utils";
@@ -31,14 +34,21 @@ import { calculateStreaks } from "@/lib/streak";
 import { calculateAchievementsProgress } from "@/lib/achievements";
 import AchievementsGrid from "@/components/achievements/AchievementsGrid";
 import ShareProfileModal from "@/components/profile/ShareProfileModal";
+import ReferralPanel from "@/components/referrals/ReferralPanel";
 
 function ProfileContent() {
   const { data: session, update: updateSession } = useSession();
   const queryClient = useQueryClient();
   const searchParams = useSearchParams();
 
-  const initialTab = searchParams.get("tab") === "achievements" ? "achievements" : "profile";
-  const [activeTab, setActiveTab] = useState<"profile" | "achievements" | "security">(initialTab);
+  const paramTab = searchParams.get("tab");
+  const initialTab =
+    paramTab === "achievements" || paramTab === "referrals" || paramTab === "security"
+      ? paramTab
+      : "profile";
+  const [activeTab, setActiveTab] = useState<"profile" | "achievements" | "referrals" | "security">(
+    initialTab
+  );
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
   const [localAvatarPreview, setLocalAvatarPreview] = useState<string | null>(null);
   const [shareModalOpen, setShareModalOpen] = useState(false);
@@ -63,6 +73,8 @@ function ProfileContent() {
     const tabParam = searchParams.get("tab");
     if (tabParam === "achievements") {
       setActiveTab("achievements");
+    } else if (tabParam === "referrals") {
+      setActiveTab("referrals");
     } else if (tabParam === "security") {
       setActiveTab("security");
     } else if (tabParam === "profile") {
@@ -86,6 +98,17 @@ function ProfileContent() {
       return data;
     },
     enabled: !!session?.user,
+  });
+
+  // Sync AI credits & newly unlocked achievement rewards
+  const { data: creditsData } = useQuery({
+    queryKey: ["credits", session?.user?.email],
+    enabled: !!session?.user,
+    queryFn: async () => {
+      const res = await fetch("/api/credits");
+      if (!res.ok) return null;
+      return res.json();
+    },
   });
 
   // Query User Stats
@@ -310,12 +333,16 @@ function ProfileContent() {
   const currentStreak = analytics?.streak?.currentStreak || 0;
   const longestStreak = analytics?.streak?.longestStreak || currentStreak;
   const totalSessions = analytics?.stats?.totalSessions || 0;
+  const referralCount = user?.referralCount || 0;
+  const aiCredits = creditsData?.aiCredits ?? user?.aiCredits ?? 50;
 
   const achievementStats = {
     totalHours,
     currentStreak,
     longestStreak,
     totalSessions,
+    referralCount,
+    aiCredits,
   };
 
   const { totalUnlocked, totalAvailable } = calculateAchievementsProgress(achievementStats);
@@ -515,13 +542,22 @@ function ProfileContent() {
                 <ExternalLink className="w-3 h-3 text-neutral-400" />
                 <span>Public View</span>
               </a>
+              <button
+                type="button"
+                onClick={() => window.dispatchEvent(new CustomEvent("focusdesk:open-onboarding"))}
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border border-neutral-800 bg-neutral-900 hover:bg-neutral-800 hover:border-neutral-700 text-[11px] font-medium text-neutral-300 hover:text-white transition-colors"
+                title="Re-run guided onboarding setup"
+              >
+                <Rocket className="w-3 h-3 text-violet-400" />
+                <span>Setup Guide</span>
+              </button>
             </div>
           </div>
         </div>
 
         {/* Public Stats Summary */}
         <div className="flex items-center justify-around sm:justify-start gap-4 border-t md:border-t-0 md:border-l border-neutral-800 pt-4 md:pt-0 md:pl-6 w-full md:w-auto">
-          <div className="text-center px-3">
+          <div className="text-center px-2">
             <span className="text-xl font-bold font-mono text-white block">
               {totalHours}h
             </span>
@@ -529,13 +565,22 @@ function ProfileContent() {
               Total Focus
             </span>
           </div>
-          <div className="text-center px-3">
+          <div className="text-center px-2">
             <span className="text-xl font-bold font-mono text-amber-400 block flex items-center justify-center gap-1">
               <Flame className="w-4 h-4 fill-amber-500" />
               {currentStreak}d
             </span>
             <span className="text-[10px] text-neutral-500 uppercase tracking-wider">
               Streak
+            </span>
+          </div>
+          <div className="text-center px-2">
+            <span className="text-xl font-bold font-mono text-violet-300 block flex items-center justify-center gap-1">
+              <Coins className="w-4 h-4 text-amber-400" />
+              {aiCredits}
+            </span>
+            <span className="text-[10px] text-neutral-500 uppercase tracking-wider">
+              AI Credits
             </span>
           </div>
         </div>
@@ -563,6 +608,17 @@ function ProfileContent() {
         >
           <Award className="w-3.5 h-3.5" />
           <span>Achievements ({totalUnlocked}/{totalAvailable})</span>
+        </button>
+        <button
+          onClick={() => setActiveTab("referrals")}
+          className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all shrink-0 flex items-center gap-1.5 ${
+            activeTab === "referrals"
+              ? "bg-white text-black shadow-md"
+              : "text-neutral-400 hover:text-white"
+          }`}
+        >
+          <Gift className="w-3.5 h-3.5" />
+          <span>Referrals &amp; Credits</span>
         </button>
         <button
           onClick={() => setActiveTab("security")}
@@ -662,7 +718,10 @@ function ProfileContent() {
         <AchievementsGrid stats={achievementStats} />
       )}
 
-      {/* Tab 3: Security & Password */}
+      {/* Tab 3: Referrals & AI Credits */}
+      {activeTab === "referrals" && <ReferralPanel />}
+
+      {/* Tab 4: Security & Password */}
       {activeTab === "security" && (
         <div className="space-y-6 max-w-2xl">
           <form
