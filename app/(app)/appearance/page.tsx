@@ -15,6 +15,8 @@ import {
   Type,
   Maximize2,
   Sparkles,
+  Snowflake,
+  TreePine,
 } from "lucide-react";
 import {
   useThemeStore,
@@ -223,7 +225,12 @@ export default function AppearancePage() {
               className="px-5 sm:px-6 py-2 rounded-xl text-xs font-bold transition-transform shadow-md"
               style={{
                 backgroundColor: theme.accentColor,
-                color: theme.backgroundColor === "#ffffff" ? "#ffffff" : "#000000",
+                color:
+                  theme.backgroundColor === "#ffffff" ||
+                  theme.backgroundColor === "#f9fafb" ||
+                  theme.accentColor === "#ef4444"
+                    ? "#ffffff"
+                    : "#000000",
                 borderRadius: `${Math.max(6, theme.borderRadius - 4)}px`,
               }}
             >
@@ -243,6 +250,90 @@ export default function AppearancePage() {
         </div>
       </div>
 
+      {/* Winter & Christmas Seasonal Effects Card */}
+      <div className="p-4 sm:p-6 rounded-3xl bg-neutral-950/75 border border-neutral-800 backdrop-blur-md shadow-xl space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h3 className="text-sm font-bold text-white flex items-center gap-2">
+              <Snowflake className="w-4 h-4 text-sky-400" />
+              <span>Winter Snowfall &amp; Christmas Mode</span>
+            </h3>
+            <p className="text-xs text-neutral-400">
+              Turn falling snow and twinkling Christmas lights On or Off anytime (or toggle from the top bar).
+            </p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => handleApplyPreset("christmas")}
+              className="px-3 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-200 text-xs font-semibold flex items-center gap-1.5 transition-colors"
+            >
+              <TreePine className="w-3.5 h-3.5 text-emerald-400" />
+              <span>Christmas Theme</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleThemeChange({ snowfallEnabled: false, christmasMode: false })}
+              className="px-3 py-2 rounded-xl bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 text-xs font-semibold text-neutral-300 hover:text-white transition-colors"
+            >
+              All Off
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="p-3.5 rounded-2xl bg-neutral-900/60 border border-neutral-800 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-400 shrink-0">
+                <Snowflake className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-white">Snowfall Effect</p>
+                <p className="text-[11px] text-neutral-400 truncate">
+                  Gentle drifting snowflakes across workspace
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => handleThemeChange({ snowfallEnabled: !theme.snowfallEnabled })}
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors shrink-0 ${
+                theme.snowfallEnabled
+                  ? "bg-sky-400 text-black"
+                  : "bg-neutral-800 text-neutral-400 hover:text-white"
+              }`}
+            >
+              {theme.snowfallEnabled ? "ON" : "OFF"}
+            </button>
+          </div>
+
+          <div className="p-3.5 rounded-2xl bg-neutral-900/60 border border-neutral-800 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400 shrink-0">
+                <Sparkles className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-white">Christmas Lights &amp; Glow</p>
+                <p className="text-[11px] text-neutral-400 truncate">
+                  Twinkling holiday lights &amp; festive pine glow
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => handleThemeChange({ christmasMode: !theme.christmasMode })}
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors shrink-0 ${
+                theme.christmasMode
+                  ? "bg-rose-500 text-white"
+                  : "bg-neutral-800 text-neutral-400 hover:text-white"
+              }`}
+            >
+              {theme.christmasMode ? "ON" : "OFF"}
+            </button>
+          </div>
+        </div>
+      </div>
+
       {/* Theme Presets */}
       <div className="p-4 sm:p-6 rounded-3xl bg-neutral-950/70 border border-neutral-800 backdrop-blur-md shadow-xl">
         <h3 className="text-sm font-bold text-white mb-1 flex items-center gap-2">
@@ -253,7 +344,7 @@ export default function AppearancePage() {
           One-click aesthetic styles engineered for maximum focus
         </p>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
           {Object.entries(PRESET_THEMES).map(([key, p]) => {
             const isSelected = theme.preset === key;
             return (

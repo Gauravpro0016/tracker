@@ -100,4 +100,19 @@ body {
   vertical-align: -0.1em;
 }
 
+@keyframes festiveTwinkle {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+}
+
+.festive-bulb {
+  animation: festiveTwinkle 2.4s ease-in-out infinite;
+}
+
 

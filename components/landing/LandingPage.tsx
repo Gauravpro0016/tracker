@@ -26,6 +26,8 @@ import {
 } from "lucide-react";
 import { gsapFadeIn, gsapStagger, gsapMagnetic, gsapResetMagnetic } from "@/lib/gsap-animations";
 import BrandLogo from "@/components/layout/BrandLogo";
+import WinterChristmasOverlay from "@/components/effects/WinterChristmasOverlay";
+import WinterThemeControl from "@/components/effects/WinterThemeControl";
 import { savePendingReferral, getPendingReferral } from "@/lib/referral-client";
 
 export default function LandingPage() {
@@ -129,6 +131,7 @@ export default function LandingPage() {
           </nav>
 
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <WinterThemeControl />
             {session?.user ? (
               <>
                 <Link
@@ -173,6 +176,7 @@ export default function LandingPage() {
       </header>
 
       <main className="relative z-10">
+        <WinterChristmasOverlay />
         {/* Invite Banner if ?ref= is active */}
         {pendingRefCode && !session?.user && (
           <div className="max-w-4xl mx-auto px-4 pt-5">
@@ -432,7 +436,7 @@ export default function LandingPage() {
               </div>
               <h3 className="text-base font-bold">Ambient Soundscapes &amp; Music</h3>
               <p className="text-xs sm:text-sm text-neutral-400 leading-relaxed">
-                Built-in rain, cafe, and white noise generators plus a floating Spotify &amp; YouTube Music dock so your study audio stays synced in one window.
+                Built-in rain, cafe, and white noise generators plus a floating Spotify Music controller so your study audio stays synced in one window.
               </p>
             </div>
           </div>

@@ -53,6 +53,8 @@ export const themeSchema = z.object({
   showSeconds: z.boolean().default(true),
   clockFormat: z.enum(["12h", "24h"]).default("24h"),
   digitStyle: z.enum(["normal", "flip"]).default("normal"),
+  snowfallEnabled: z.boolean().default(false),
+  christmasMode: z.boolean().default(false),
 });
 
 export const wallpaperSchema = z.object({

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSession, signOut } from "next-auth/react";
@@ -14,17 +14,18 @@ import {
   CheckSquare,
   Target,
   Award,
-  User as UserIcon,
   Palette,
   LifeBuoy,
   ChevronLeft,
   ChevronRight,
-  Flame,
   LogOut,
   LogIn,
-  Clock,
   Sparkles,
   FileBarChart,
+  Music,
+  Radio,
+  X,
+  type LucideIcon,
 } from "lucide-react";
 import { useTimerStore } from "@/store/timerStore";
 import BrandLogo from "@/components/layout/BrandLogo";
@@ -34,13 +35,27 @@ interface SidebarProps {
   setMobileOpen: (open: boolean) => void;
 }
 
+interface NavItem {
+  label: string;
+  href: string;
+  icon: LucideIcon;
+  highlight?: boolean;
+  badge?: string;
+}
+
+interface NavGroup {
+  title: string;
+  items: NavItem[];
+}
+
 function AppSidebar({ mobileOpen, setMobileOpen }: SidebarProps) {
   const pathname = usePathname();
   const { data: session } = useSession();
   const collapsed = useTimerStore((state) => state.sidebarCollapsed);
   const setCollapsed = useTimerStore((state) => state.setSidebarCollapsed);
   const isRunning = useTimerStore((state) => state.isRunning);
-  const mode = useTimerStore((state) => state.mode);
+  const resetUserContext = useTimerStore((state) => state.resetUserContext);
+  const queryClient = useQueryClient();
 
   // Sync live user profile data for immediate avatar & name updates
   const { data: userProfile } = useQuery({
@@ -56,9 +71,7 @@ function AppSidebar({ mobileOpen, setMobileOpen }: SidebarProps) {
 
   const sidebarAvatar = userProfile?.avatar || session?.user?.image;
   const sidebarName = userProfile?.name || session?.user?.name;
-
-  const queryClient = useQueryClient();
-  const resetUserContext = useTimerStore((state) => state.resetUserContext);
+  const isCompact = collapsed && !mobileOpen;
 
   const handleSignOut = () => {
     resetUserContext();
@@ -66,20 +79,41 @@ function AppSidebar({ mobileOpen, setMobileOpen }: SidebarProps) {
     signOut({ callbackUrl: "/login" });
   };
 
-  const navItems = [
-    { label: "Timer", href: "/timer", icon: Timer, highlight: isRunning },
-    { label: "AI Coach", href: "/ai", icon: Sparkles, badge: "AI" },
-    { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-    { label: "Weekly Report", href: "/report", icon: FileBarChart },
-    { label: "Study Planner", href: "/planner", icon: Calendar },
-    { label: "Analytics", href: "/analytics", icon: BarChart3 },
-    { label: "Rankings", href: "/leaderboard", icon: Trophy },
-    { label: "Habits", href: "/habits", icon: CheckSquare },
-    { label: "Goals", href: "/goals", icon: Target },
-    { label: "Achievements", href: "/profile?tab=achievements", icon: Award },
-    { label: "Profile", href: "/profile", icon: UserIcon },
-    { label: "Appearance", href: "/appearance", icon: Palette },
-    { label: "Support", href: "/contact", icon: LifeBuoy },
+  const navGroups: NavGroup[] = [
+    {
+      title: "Focus",
+      items: [
+        { label: "Timer", href: "/timer", icon: Timer, highlight: isRunning },
+        { label: "AI Coach", href: "/ai", icon: Sparkles, badge: "AI" },
+        { label: "Planner", href: "/planner", icon: Calendar },
+        { label: "Habits", href: "/habits", icon: CheckSquare },
+        { label: "Goals", href: "/goals", icon: Target },
+      ],
+    },
+    {
+      title: "Insights",
+      items: [
+        { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+        { label: "Analytics", href: "/analytics", icon: BarChart3 },
+        { label: "Weekly Report", href: "/report", icon: FileBarChart },
+        { label: "Rankings", href: "/leaderboard", icon: Trophy },
+      ],
+    },
+    {
+      title: "Connect",
+      items: [
+        { label: "Music Hub", href: "/music", icon: Music },
+        { label: "Alexa Voice", href: "/alexa", icon: Radio },
+      ],
+    },
+    {
+      title: "Preferences",
+      items: [
+        { label: "Achievements", href: "/profile?tab=achievements", icon: Award },
+        { label: "Appearance", href: "/appearance", icon: Palette },
+        { label: "Support", href: "/contact", icon: LifeBuoy },
+      ],
+    },
   ];
 
   return (
@@ -94,104 +128,159 @@ function AppSidebar({ mobileOpen, setMobileOpen }: SidebarProps) {
 
       {/* Sidebar Container */}
       <aside
-        className={`fixed top-0 bottom-0 left-0 z-40 bg-black/90 backdrop-blur-xl border-r border-neutral-800 transition-all duration-300 flex flex-col justify-between shadow-2xl ${
+        className={`fixed top-0 bottom-0 left-0 z-40 bg-[#050505]/95 backdrop-blur-xl border-r border-neutral-800/80 transition-all duration-300 flex flex-col justify-between shadow-2xl ${
           collapsed ? "lg:w-20 w-64 max-w-[85vw]" : "w-64 max-w-[85vw]"
         } ${
           mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
         }`}
       >
-        {/* Top: Logo & Navigation */}
+        {/* Top: Logo & Grouped Navigation */}
         <div className="flex-1 flex flex-col min-h-0">
-          <div className="h-16 flex items-center justify-between px-4 border-b border-neutral-800 shrink-0">
+          <div
+            className={`h-16 flex items-center border-b border-neutral-800/70 shrink-0 ${
+              isCompact ? "justify-center px-2" : "justify-between px-4"
+            }`}
+          >
             <Link
               href="/"
-              className="flex items-center gap-3 overflow-hidden"
+              className="flex items-center gap-2.5 overflow-hidden"
               onClick={() => setMobileOpen(false)}
             >
-              <BrandLogo className="w-9 h-9 rounded-xl" />
-              {(!collapsed || mobileOpen) && (
-                <div className="flex flex-col">
-                  <span className="font-semibold tracking-tight text-white text-base">
+              <BrandLogo className="w-8 h-8 rounded-xl shrink-0" />
+              {!isCompact && (
+                <div className="flex flex-col leading-tight">
+                  <span className="font-semibold tracking-tight text-white text-[15px]">
                     FocusDesk
                   </span>
-                  <span className="text-[10px] text-neutral-400 -mt-1 tracking-wider uppercase">
-                    Study Tracker
+                  <span className="text-[10px] text-neutral-500 tracking-widest uppercase">
+                    Study OS
                   </span>
                 </div>
               )}
             </Link>
 
-            <button
-              onClick={() => setCollapsed(!collapsed)}
-              className="hidden lg:flex p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-neutral-900 border border-transparent hover:border-neutral-800 transition-colors"
-              title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            >
-              {collapsed ? (
-                <ChevronRight className="w-4 h-4" />
-              ) : (
-                <ChevronLeft className="w-4 h-4" />
-              )}
-            </button>
+            {!isCompact && (
+              <div className="flex items-center gap-1">
+                <button
+                  onClick={() => setCollapsed(true)}
+                  className="hidden lg:flex p-1.5 rounded-lg text-neutral-500 hover:text-white hover:bg-neutral-900 transition-colors"
+                  title="Collapse sidebar"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <button
+                  onClick={() => setMobileOpen(false)}
+                  className="lg:hidden p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-neutral-900 transition-colors"
+                  title="Close menu"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            )}
           </div>
 
-          {/* Navigation Items (smoothly scrolls on short screen heights) */}
-          <nav className="p-3 space-y-1 flex-1 overflow-y-auto overscroll-contain">
-            {navItems.map((item) => {
-              const isActive = pathname === item.href;
-              const Icon = item.icon;
+          {/* Expand button bar when collapsed */}
+          {isCompact && (
+            <div className="hidden lg:flex justify-center pt-2.5 pb-1 shrink-0">
+              <button
+                onClick={() => setCollapsed(false)}
+                className="p-1.5 rounded-lg text-neutral-500 hover:text-white hover:bg-neutral-900 border border-transparent hover:border-neutral-800 transition-colors"
+                title="Expand sidebar"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          )}
 
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  onClick={() => setMobileOpen(false)}
-                  className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all group relative ${
-                    isActive
-                      ? "bg-white text-black font-semibold shadow-sm"
-                      : "text-neutral-400 hover:text-white hover:bg-neutral-900/60"
-                  }`}
-                  title={collapsed && !mobileOpen ? item.label : undefined}
-                >
-                  <Icon
-                    className={`w-5 h-5 shrink-0 transition-transform ${
-                      isActive ? "text-black" : "text-neutral-400 group-hover:text-white"
-                    }`}
-                  />
-                  {(!collapsed || mobileOpen) && (
-                    <div className="flex items-center justify-between flex-1">
-                      <span>{item.label}</span>
-                      {item.badge && (
-                        <span className="text-[9px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded-full bg-violet-500/20 text-violet-400 border border-violet-500/30">
-                          {item.badge}
-                        </span>
-                      )}
-                    </div>
-                  )}
+          {/* Navigation Sections */}
+          <nav className="flex-1 overflow-y-auto overscroll-contain px-2.5 py-3 space-y-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {navGroups.map((group, groupIdx) => (
+              <div key={group.title} className="space-y-0.5">
+                {!isCompact ? (
+                  <p className="px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-neutral-500 select-none">
+                    {group.title}
+                  </p>
+                ) : (
+                  groupIdx > 0 && (
+                    <div className="mx-3 my-2 border-t border-neutral-800/70" />
+                  )
+                )}
 
-                  {/* Active timer pulse indicator */}
-                  {item.highlight && (
-                    <span
-                      className={`w-2 h-2 rounded-full bg-emerald-400 animate-pulse ml-auto ${
-                        collapsed && !mobileOpen ? "absolute top-2 right-2" : ""
+                {group.items.map((item) => {
+                  const basePath = item.href.split("?")[0];
+                  const isActive =
+                    item.href === pathname ||
+                    (!item.href.includes("?") && pathname === basePath);
+                  const Icon = item.icon;
+
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => setMobileOpen(false)}
+                      title={isCompact ? item.label : undefined}
+                      className={`group relative flex items-center rounded-xl text-[13px] transition-all duration-150 ${
+                        isCompact
+                          ? "justify-center w-10 h-10 mx-auto"
+                          : "gap-2.5 px-2.5 py-2"
+                      } ${
+                        isActive
+                          ? "bg-white/[0.09] text-white font-semibold border border-white/10 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)]"
+                          : "text-neutral-400 font-medium border border-transparent hover:text-neutral-100 hover:bg-neutral-900/60"
                       }`}
-                    />
-                  )}
-                </Link>
-              );
-            })}
+                    >
+                      {/* Crisp left indicator for active item in expanded view */}
+                      {isActive && !isCompact && (
+                        <span className="absolute left-0 top-2 bottom-2 w-0.5 rounded-r-full bg-white" />
+                      )}
+
+                      <Icon
+                        strokeWidth={isActive ? 2.1 : 1.8}
+                        className={`w-[17px] h-[17px] shrink-0 transition-colors ${
+                          isActive
+                            ? "text-white"
+                            : "text-neutral-500 group-hover:text-neutral-200"
+                        }`}
+                      />
+
+                      {!isCompact && (
+                        <div className="flex items-center justify-between flex-1 min-w-0">
+                          <span className="truncate">{item.label}</span>
+                          {item.badge && (
+                            <span className="text-[9px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded-md bg-violet-500/15 text-violet-300 border border-violet-500/25">
+                              {item.badge}
+                            </span>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Active timer pulse indicator */}
+                      {item.highlight && (
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0 ${
+                            isCompact ? "absolute top-2 right-2" : "ml-auto"
+                          }`}
+                        />
+                      )}
+                    </Link>
+                  );
+                })}
+              </div>
+            ))}
           </nav>
         </div>
 
         {/* Bottom User Area */}
-        <div className="p-3 border-t border-neutral-800 shrink-0">
+        <div className="p-2.5 border-t border-neutral-800/70 shrink-0">
           {session?.user ? (
             <div
-              className={`flex items-center gap-3 p-2 rounded-xl bg-neutral-900/40 border border-neutral-800/60 ${
-                collapsed && !mobileOpen ? "justify-center" : ""
+              className={`flex items-center gap-2.5 p-2 rounded-xl bg-neutral-900/50 border border-neutral-800/70 ${
+                isCompact ? "justify-center" : ""
               }`}
             >
               <Link
                 href="/profile"
+                onClick={() => setMobileOpen(false)}
                 className="w-8 h-8 rounded-full bg-neutral-800 border border-neutral-700 flex items-center justify-center text-xs font-semibold shrink-0 overflow-hidden hover:ring-2 hover:ring-neutral-600 transition-all"
                 title="View Profile"
               >
@@ -206,12 +295,16 @@ function AppSidebar({ mobileOpen, setMobileOpen }: SidebarProps) {
                 )}
               </Link>
 
-              {(!collapsed || mobileOpen) && (
-                <Link href="/profile" className="flex-1 min-w-0 hover:opacity-80 transition-opacity">
+              {!isCompact && (
+                <Link
+                  href="/profile"
+                  onClick={() => setMobileOpen(false)}
+                  className="flex-1 min-w-0 hover:opacity-85 transition-opacity"
+                >
                   <p className="text-xs font-semibold text-white truncate">
                     {sidebarName}
                   </p>
-                  <p className="text-[10px] text-neutral-400 truncate">
+                  <p className="text-[10px] text-neutral-500 truncate">
                     {(session.user as any).username
                       ? `@${(session.user as any).username}`
                       : session.user.email}
@@ -219,10 +312,10 @@ function AppSidebar({ mobileOpen, setMobileOpen }: SidebarProps) {
                 </Link>
               )}
 
-              {(!collapsed || mobileOpen) && (
+              {!isCompact && (
                 <button
                   onClick={handleSignOut}
-                  className="p-1.5 text-neutral-400 hover:text-white hover:bg-neutral-800 rounded-lg transition-colors"
+                  className="p-1.5 text-neutral-500 hover:text-white hover:bg-neutral-800 rounded-lg transition-colors shrink-0"
                   title="Sign out"
                 >
                   <LogOut className="w-4 h-4" />
@@ -230,37 +323,41 @@ function AppSidebar({ mobileOpen, setMobileOpen }: SidebarProps) {
               )}
             </div>
           ) : (
-            <div className="space-y-2">
-              {(!collapsed || mobileOpen) ? (
-                <div className="p-2.5 rounded-xl bg-neutral-900/60 border border-neutral-800 text-xs">
-                  <div className="flex items-center gap-1.5 text-neutral-300 font-medium mb-1">
-                    <Sparkles className="w-3.5 h-3.5 text-amber-400" /> Guest Mode
+            <div>
+              {!isCompact ? (
+                <div className="p-2.5 rounded-xl bg-neutral-900/50 border border-neutral-800/70 text-xs space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="flex items-center gap-1.5 text-neutral-200 font-medium">
+                      <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                      Guest Mode
+                    </span>
+                    <span className="text-[10px] text-neutral-500">Local</span>
                   </div>
-                  <p className="text-[11px] text-neutral-400 mb-2">
-                    Data stored in browser. Sign up to sync across devices.
-                  </p>
                   <div className="grid grid-cols-2 gap-1.5">
                     <Link
                       href="/login"
-                      className="text-center py-1.5 rounded-lg border border-neutral-700 hover:border-neutral-500 text-white font-medium transition-colors"
+                      onClick={() => setMobileOpen(false)}
+                      className="text-center py-1.5 rounded-lg border border-neutral-700/80 hover:border-neutral-500 text-neutral-200 hover:text-white font-medium transition-colors"
                     >
                       Login
                     </Link>
                     <Link
                       href="/register"
+                      onClick={() => setMobileOpen(false)}
                       className="text-center py-1.5 rounded-lg bg-white text-black font-semibold hover:bg-neutral-200 transition-colors"
                     >
-                      Register
+                      Sign Up
                     </Link>
                   </div>
                 </div>
               ) : (
                 <Link
                   href="/login"
-                  className="flex items-center justify-center p-2 rounded-xl text-neutral-400 hover:text-white hover:bg-neutral-900"
+                  onClick={() => setMobileOpen(false)}
+                  className="flex items-center justify-center w-10 h-10 mx-auto rounded-xl text-neutral-400 hover:text-white hover:bg-neutral-900 transition-colors"
                   title="Log in"
                 >
-                  <LogIn className="w-5 h-5" />
+                  <LogIn className="w-4 h-4" />
                 </Link>
               )}
             </div>

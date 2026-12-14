@@ -20,6 +20,24 @@ export interface IUser extends Document {
   aiCredits: number;
   totalCreditsEarned: number;
   unlockedAchievementRewards: string[];
+  integrations?: {
+    spotify?: {
+      connected: boolean;
+      accountId?: string;
+      displayName?: string;
+      email?: string;
+      avatar?: string;
+      product?: string;
+      accessToken?: string;
+      refreshToken?: string;
+      expiresAt?: Date | null;
+    };
+    alexa?: {
+      enabled: boolean;
+      linkCode?: string;
+      lastCommandAt?: Date | null;
+    };
+  };
   theme: {
     preset: string;
     backgroundColor: string;
@@ -33,6 +51,8 @@ export interface IUser extends Document {
     showSeconds: boolean;
     clockFormat: "12h" | "24h";
     digitStyle: "normal" | "flip";
+    snowfallEnabled?: boolean;
+    christmasMode?: boolean;
   };
   wallpaper: {
     type: "color" | "gradient" | "preset" | "image" | "video" | "youtube";
@@ -83,6 +103,24 @@ const UserSchema = new Schema<IUser>(
     aiCredits: { type: Number, default: 50 },
     totalCreditsEarned: { type: Number, default: 50 },
     unlockedAchievementRewards: { type: [String], default: [] },
+    integrations: {
+      spotify: {
+        connected: { type: Boolean, default: false },
+        accountId: { type: String, default: "" },
+        displayName: { type: String, default: "" },
+        email: { type: String, default: "" },
+        avatar: { type: String, default: "" },
+        product: { type: String, default: "" },
+        accessToken: { type: String, select: false, default: "" },
+        refreshToken: { type: String, select: false, default: "" },
+        expiresAt: { type: Date, default: null },
+      },
+      alexa: {
+        enabled: { type: Boolean, default: true },
+        linkCode: { type: String, sparse: true, uppercase: true, trim: true },
+        lastCommandAt: { type: Date, default: null },
+      },
+    },
     theme: {
       preset: { type: String, default: "black-white" },
       backgroundColor: { type: String, default: "#000000" },
@@ -96,6 +134,8 @@ const UserSchema = new Schema<IUser>(
       showSeconds: { type: Boolean, default: true },
       clockFormat: { type: String, enum: ["12h", "24h"], default: "24h" },
       digitStyle: { type: String, enum: ["normal", "flip"], default: "normal" },
+      snowfallEnabled: { type: Boolean, default: false },
+      christmasMode: { type: Boolean, default: false },
     },
     wallpaper: {
       type: {

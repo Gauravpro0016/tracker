@@ -14,6 +14,8 @@ export interface ThemeConfig {
   showSeconds: boolean;
   clockFormat: "12h" | "24h";
   digitStyle: "normal" | "flip";
+  snowfallEnabled?: boolean;
+  christmasMode?: boolean;
 }
 
 export interface WallpaperConfig {
@@ -78,6 +80,33 @@ export const PRESET_THEMES: Record<string, Partial<ThemeConfig>> = {
     fontChoice: "Inter",
     timerFontSize: "7rem",
     borderRadius: 12,
+    christmasMode: false,
+  },
+  winter: {
+    preset: "winter",
+    backgroundColor: "#060d18",
+    textColor: "#f0f9ff",
+    accentColor: "#7dd3fc",
+    borderColor: "#1e3a5f",
+    cardColor: "#0b1628",
+    fontChoice: "Inter",
+    timerFontSize: "7rem",
+    borderRadius: 14,
+    snowfallEnabled: true,
+    christmasMode: false,
+  },
+  christmas: {
+    preset: "christmas",
+    backgroundColor: "#06130d",
+    textColor: "#fefce8",
+    accentColor: "#ef4444",
+    borderColor: "#14532d",
+    cardColor: "#091b12",
+    fontChoice: "Inter",
+    timerFontSize: "7rem",
+    borderRadius: 14,
+    snowfallEnabled: true,
+    christmasMode: true,
   },
 };
 
@@ -152,6 +181,20 @@ export const BUILT_IN_WALLPAPERS = [
     url: "https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?auto=format&fit=crop&w=1920&q=80",
     thumbnail: "https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?auto=format&fit=crop&w=300&q=60",
   },
+  {
+    id: "preset-winter-snow",
+    name: "Snowy Alpine Night",
+    type: "preset",
+    url: "https://images.unsplash.com/photo-1483664852095-d6cc6870702d?auto=format&fit=crop&w=1920&q=80",
+    thumbnail: "https://images.unsplash.com/photo-1483664852095-d6cc6870702d?auto=format&fit=crop&w=300&q=60",
+  },
+  {
+    id: "preset-christmas-cozy",
+    name: "Warm Christmas Lights",
+    type: "preset",
+    url: "https://images.unsplash.com/photo-1512389142860-9c449e58a543?auto=format&fit=crop&w=1920&q=80",
+    thumbnail: "https://images.unsplash.com/photo-1512389142860-9c449e58a543?auto=format&fit=crop&w=300&q=60",
+  },
 ];
 
 interface ThemeState {
@@ -178,6 +221,8 @@ const DEFAULT_THEME: ThemeConfig = {
   showSeconds: true,
   clockFormat: "24h",
   digitStyle: "normal",
+  snowfallEnabled: false,
+  christmasMode: false,
 };
 
 const DEFAULT_WALLPAPER: WallpaperConfig = {
@@ -205,7 +250,13 @@ export const useThemeStore = create<ThemeState>()(
         const preset = PRESET_THEMES[presetKey];
         if (preset) {
           set((state) => ({
-            theme: { ...state.theme, ...preset, preset: presetKey },
+            theme: {
+              ...state.theme,
+              ...preset,
+              preset: presetKey,
+              christmasMode:
+                preset.christmasMode !== undefined ? preset.christmasMode : false,
+            },
           }));
           get().applyCssVariables();
         }

@@ -4,7 +4,7 @@ import React from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { useQuery } from "@tanstack/react-query";
-import { Menu, Maximize, Flame, Play, Pause, Headphones, Youtube, Coins } from "lucide-react";
+import { Menu, Maximize, Flame, Play, Pause, Headphones, Coins } from "lucide-react";
 import { useTimerStore } from "@/store/timerStore";
 import { useMusicStore } from "@/store/musicStore";
 import { formatTime } from "@/lib/utils";
@@ -12,6 +12,8 @@ import { getStorageItem } from "@/lib/storage";
 import { calculateStreaks } from "@/lib/streak";
 import { syncGuestCredits } from "@/lib/guest-credits";
 import AmbientAudioControl from "./AmbientAudioControl";
+import AlexaVoicePill from "@/components/alexa/AlexaVoicePill";
+import WinterThemeControl from "@/components/effects/WinterThemeControl";
 
 function SpotifyIcon({ className = "w-3.5 h-3.5" }: { className?: string }) {
   return (
@@ -31,17 +33,7 @@ export default function AppHeader({ setMobileOpen, toggleFullscreen }: HeaderPro
   const { isRunning, mode, secondsLeft, accumulatedSeconds, startTime, pause, resume } = useTimerStore();
 
   const currentTrack = useMusicStore((state) => state.currentTrack);
-  const isMinimized = useMusicStore((state) => state.isMinimized);
-  const setWidgetOpen = useMusicStore((state) => state.setWidgetOpen);
-  const setMinimized = useMusicStore((state) => state.setMinimized);
-
-  const handleMusicClick = () => {
-    if (currentTrack) {
-      setMinimized(!isMinimized);
-    } else {
-      setWidgetOpen(true);
-    }
-  };
+  const isPlaying = useMusicStore((state) => state.isPlaying);
 
   // Live streak query (updates immediately upon session save, authenticated or guest)
   const { data: analytics } = useQuery({
@@ -124,22 +116,18 @@ export default function AppHeader({ setMobileOpen, toggleFullscreen }: HeaderPro
 
       {/* Right controls */}
       <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-        {/* Music Player Button (Spotify & YouTube) */}
-        <button
-          onClick={handleMusicClick}
+        {/* Music Hub Link (Spotify) */}
+        <Link
+          href="/music"
           className={`p-2 sm:px-3 sm:py-1.5 rounded-xl border transition-all flex items-center gap-1.5 text-xs font-semibold shrink-0 ${
             currentTrack
               ? "border-neutral-600 bg-neutral-900 text-white shadow-sm"
               : "border-neutral-800 bg-neutral-950/60 text-neutral-400 hover:text-white hover:border-neutral-700"
           }`}
-          title={currentTrack ? `Now Playing: ${currentTrack.title}` : "Spotify & YouTube Music"}
+          title={currentTrack ? `Now Playing: ${currentTrack.title}` : "Spotify Music Hub"}
         >
           {currentTrack ? (
-            currentTrack.type === "spotify" ? (
-              <SpotifyIcon className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-            ) : (
-              <Youtube className="w-3.5 h-3.5 text-rose-500 shrink-0" />
-            )
+            <SpotifyIcon className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
           ) : (
             <Headphones className="w-3.5 h-3.5 shrink-0" />
           )}
@@ -148,14 +136,20 @@ export default function AppHeader({ setMobileOpen, toggleFullscreen }: HeaderPro
             {currentTrack ? currentTrack.title : "Music"}
           </span>
 
-          {currentTrack && (
+          {currentTrack && isPlaying && (
             <span className="flex items-end gap-0.5 h-2.5 ml-0.5">
               <span className="w-0.5 h-2 bg-emerald-400 animate-pulse" />
               <span className="w-0.5 h-2.5 bg-emerald-400 animate-pulse delay-75" />
               <span className="w-0.5 h-1.5 bg-emerald-400 animate-pulse delay-150" />
             </span>
           )}
-        </button>
+        </Link>
+
+        {/* Alexa Voice Trigger */}
+        <AlexaVoicePill />
+
+        {/* Winter & Christmas Effects Toggle */}
+        <WinterThemeControl />
 
         {/* Ambient sound widget */}
         <AmbientAudioControl />

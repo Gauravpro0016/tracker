@@ -6,7 +6,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import AppSidebar from "@/components/layout/AppSidebar";
 import AppHeader from "@/components/layout/AppHeader";
 import WallpaperBackground from "@/components/layout/WallpaperBackground";
-import MusicPlayerDock from "@/components/music/MusicPlayerDock";
+import UnifiedMediaController from "@/components/music/UnifiedMediaController";
+import AlexaCommandListener from "@/components/alexa/AlexaCommandListener";
+import WinterChristmasOverlay from "@/components/effects/WinterChristmasOverlay";
 import OnboardingWizard from "@/components/onboarding/OnboardingWizard";
 import { useTimerStore } from "@/store/timerStore";
 import { useThemeStore } from "@/store/themeStore";
@@ -232,6 +234,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       {/* Dynamic Wallpaper & Overlay */}
       <WallpaperBackground />
 
+      {/* Seasonal Winter Snowfall & Christmas Holiday Lights */}
+      <WinterChristmasOverlay />
+
       {/* Main Layout Grid */}
       <div className="flex-1 flex w-full max-w-full min-w-0 overflow-x-hidden">
         {!isFullscreen && (
@@ -262,8 +267,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         </div>
       </div>
 
-      {/* Floating High-Performance Music Player (Spotify & YouTube) */}
-      <MusicPlayerDock />
+      {/* Unified Music Controller (Spotify Connect & Embed) */}
+      <UnifiedMediaController />
+
+      {/* Alexa Hands-Free Voice & Cloud Command Listener */}
+      <AlexaCommandListener />
 
       {/* Guided Onboarding Wizard */}
       <OnboardingWizard

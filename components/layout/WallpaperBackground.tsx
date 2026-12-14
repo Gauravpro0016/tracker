@@ -4,7 +4,7 @@ import React, { useState, useEffect } from "react";
 import { useThemeStore, BUILT_IN_WALLPAPERS } from "@/store/themeStore";
 
 export default function WallpaperBackground() {
-  const { wallpaper } = useThemeStore();
+  const { wallpaper, theme } = useThemeStore();
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -95,10 +95,13 @@ export default function WallpaperBackground() {
         />
       ) : null}
 
-      {/* Dark Overlay Layer */}
+      {/* Theme Base / Dark Overlay Layer */}
       <div
-        className="absolute inset-0 bg-black transition-opacity duration-300"
-        style={{ opacity: overlayVal }}
+        className="absolute inset-0 transition-all duration-300"
+        style={{
+          backgroundColor: theme?.backgroundColor || "#000000",
+          opacity: wallpaper.type === "color" ? 1 : overlayVal,
+        }}
       />
     </div>
   );

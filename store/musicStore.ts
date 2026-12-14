@@ -4,22 +4,23 @@ import { ParsedMusic, MusicPreset, parseMusicUrl } from "@/lib/music-parser";
 
 interface MusicState {
   currentTrack: ParsedMusic | null;
+  queue: ParsedMusic[];
+  currentIndex: number;
   isPlaying: boolean;
-  isWidgetOpen: boolean;
-  isMinimized: boolean;
+  volume: number;
   customUrlInput: string;
   recentTracks: ParsedMusic[];
 
   // Actions
-  playTrack: (track: ParsedMusic) => void;
+  playTrack: (track: ParsedMusic, queue?: ParsedMusic[]) => void;
   playPreset: (preset: MusicPreset) => void;
   playFromUrl: (url: string) => boolean;
-  stopMusic: () => void;
+  setIsPlaying: (playing: boolean) => void;
   togglePlay: () => void;
-  setWidgetOpen: (open: boolean) => void;
-  toggleWidget: () => void;
-  setMinimized: (minimized: boolean) => void;
-  toggleMinimized: () => void;
+  playNext: () => void;
+  playPrev: () => void;
+  setVolume: (volume: number) => void;
+  stopMusic: () => void;
   setCustomUrlInput: (input: string) => void;
   clearCurrentTrack: () => void;
 }
@@ -28,20 +29,27 @@ export const useMusicStore = create<MusicState>()(
   persist(
     (set, get) => ({
       currentTrack: null,
+      queue: [],
+      currentIndex: 0,
       isPlaying: false,
-      isWidgetOpen: false,
-      isMinimized: false,
+      volume: 80,
       customUrlInput: "",
       recentTracks: [],
 
-      playTrack: (track: ParsedMusic) => {
+      playTrack: (track: ParsedMusic, queue?: ParsedMusic[]) => {
         const currentRecents = get().recentTracks.filter(
           (t) => t.id !== track.id || t.type !== track.type
         );
-        const updatedRecents = [track, ...currentRecents].slice(0, 6);
+        const updatedRecents = [track, ...currentRecents].slice(0, 10);
+        const nextQueue = queue && queue.length > 0 ? queue : get().queue;
+        const idx = nextQueue.findIndex(
+          (t) => t.id === track.id && t.type === track.type
+        );
 
         set({
           currentTrack: track,
+          queue: idx >= 0 ? nextQueue : [track, ...nextQueue.filter((t) => t.id !== track.id)].slice(0, 30),
+          currentIndex: idx >= 0 ? idx : 0,
           isPlaying: true,
           customUrlInput: track.originalUrl,
           recentTracks: updatedRecents,
@@ -53,6 +61,7 @@ export const useMusicStore = create<MusicState>()(
           type: preset.type,
           id: preset.id,
           title: preset.title,
+          subtitle: preset.subtitle,
           embedUrl: preset.embedUrl,
           originalUrl: preset.originalUrl,
         };
@@ -68,28 +77,48 @@ export const useMusicStore = create<MusicState>()(
         return false;
       },
 
-      stopMusic: () => {
-        set({ isPlaying: false, currentTrack: null });
+      setIsPlaying: (playing: boolean) => {
+        set({ isPlaying: playing });
       },
 
       togglePlay: () => {
         set((state) => ({ isPlaying: !state.isPlaying }));
       },
 
-      setWidgetOpen: (open: boolean) => {
-        set({ isWidgetOpen: open });
+      playNext: () => {
+        const { queue, currentIndex } = get();
+        if (queue.length <= 1) return;
+        const nextIdx = (currentIndex + 1) % queue.length;
+        const nextTrack = queue[nextIdx];
+        if (nextTrack) {
+          set({
+            currentTrack: nextTrack,
+            currentIndex: nextIdx,
+            isPlaying: true,
+          });
+        }
       },
 
-      toggleWidget: () => {
-        set((state) => ({ isWidgetOpen: !state.isWidgetOpen }));
+      playPrev: () => {
+        const { queue, currentIndex } = get();
+        if (queue.length <= 1) return;
+        const prevIdx = (currentIndex - 1 + queue.length) % queue.length;
+        const prevTrack = queue[prevIdx];
+        if (prevTrack) {
+          set({
+            currentTrack: prevTrack,
+            currentIndex: prevIdx,
+            isPlaying: true,
+          });
+        }
       },
 
-      setMinimized: (minimized: boolean) => {
-        set({ isMinimized: minimized });
+      setVolume: (volume: number) => {
+        set({ volume: Math.max(0, Math.min(100, volume)) });
       },
 
-      toggleMinimized: () => {
-        set((state) => ({ isMinimized: !state.isMinimized }));
+      stopMusic: () => {
+        set({ isPlaying: false, currentTrack: null });
       },
 
       setCustomUrlInput: (input: string) => {
@@ -101,13 +130,14 @@ export const useMusicStore = create<MusicState>()(
       },
     }),
     {
-      name: "focusdesk-study-music",
+      name: "focusdesk-study-music-v2",
       partialize: (state) => ({
         currentTrack: state.currentTrack,
+        queue: state.queue,
+        currentIndex: state.currentIndex,
         recentTracks: state.recentTracks,
-        isMinimized: state.isMinimized,
+        volume: state.volume,
       }),
     }
   )
 );
-
