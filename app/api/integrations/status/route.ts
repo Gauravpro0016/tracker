@@ -1,10 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { getAuthenticatedUser } from "@/lib/auth-user";
-import {
-  isSpotifyConfigured,
-  ensureUserAlexaLinkCode,
-} from "@/lib/integrations";
+import { isSpotifyConfigured } from "@/lib/integrations";
 
 export const dynamic = "force-dynamic";
 
@@ -18,11 +15,8 @@ export async function GET() {
         authenticated: false,
         spotifyConfigured: isSpotifyConfigured(),
         spotify: { connected: false },
-        alexa: { enabled: true, linkCode: null },
       });
     }
-
-    const linkCode = await ensureUserAlexaLinkCode(user);
 
     return NextResponse.json({
       authenticated: true,
@@ -33,11 +27,6 @@ export async function GET() {
         email: user.integrations?.spotify?.email || "",
         avatar: user.integrations?.spotify?.avatar || "",
         product: user.integrations?.spotify?.product || "free",
-      },
-      alexa: {
-        enabled: user.integrations?.alexa?.enabled !== false,
-        linkCode,
-        lastCommandAt: user.integrations?.alexa?.lastCommandAt || null,
       },
     });
   } catch (error) {

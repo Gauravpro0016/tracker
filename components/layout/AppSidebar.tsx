@@ -23,7 +23,6 @@ import {
   Sparkles,
   FileBarChart,
   Music,
-  Radio,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -103,7 +102,6 @@ function AppSidebar({ mobileOpen, setMobileOpen }: SidebarProps) {
       title: "Connect",
       items: [
         { label: "Music Hub", href: "/music", icon: Music },
-        { label: "Alexa Voice", href: "/alexa", icon: Radio },
       ],
     },
     {

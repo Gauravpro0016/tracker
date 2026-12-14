@@ -8,7 +8,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/timer",
     "/ai",
     "/music",
-    "/alexa",
     "/dashboard",
     "/report",
     "/analytics",

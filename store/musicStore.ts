@@ -60,6 +60,9 @@ export const useMusicStore = create<MusicState>()(
         const track: ParsedMusic = {
           type: preset.type,
           id: preset.id,
+          mediaType: preset.mediaType || "playlist",
+          thumbnail: preset.thumbnail,
+          uri: preset.uri,
           title: preset.title,
           subtitle: preset.subtitle,
           embedUrl: preset.embedUrl,

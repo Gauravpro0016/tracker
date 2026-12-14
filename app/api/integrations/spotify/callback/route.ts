@@ -3,11 +3,12 @@ import { auth } from "@/lib/auth";
 import { getAuthenticatedUser } from "@/lib/auth-user";
 import connectToDatabase from "@/lib/mongodb";
 import User from "@/models/User";
+import { getRequestOrigin } from "@/lib/integrations";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
-  const origin = req.nextUrl.origin || process.env.NEXTAUTH_URL || "http://localhost:3000";
+  const origin = getRequestOrigin(req);
   const { searchParams } = new URL(req.url);
   const code = searchParams.get("code");
   const state = searchParams.get("state");

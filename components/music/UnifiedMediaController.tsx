@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import {
@@ -9,9 +9,12 @@ import {
   SkipBack,
   SkipForward,
   X,
+  Volume2,
+  VolumeX,
   ExternalLink,
   ChevronUp,
   ChevronDown,
+  Music,
 } from "lucide-react";
 import { useMusicStore } from "@/store/musicStore";
 import { useTimerStore } from "@/store/timerStore";
@@ -36,21 +39,40 @@ export default function UnifiedMediaController() {
   const {
     currentTrack,
     isPlaying,
+    volume,
     queue,
     togglePlay,
     playNext,
     playPrev,
+    setVolume,
     stopMusic,
   } = useMusicStore();
 
+  const audioRef = useRef<HTMLAudioElement | null>(null);
   const [showSpotifyEmbed, setShowSpotifyEmbed] = useState(false);
   const [spotifyConnectOk, setSpotifyConnectOk] = useState(false);
   const sidebarCollapsed = useTimerStore((s) => s.sidebarCollapsed);
   const isFullscreen = useTimerStore((s) => s.isFullscreen);
 
+  const isSpotify = currentTrack?.type === "spotify";
+  const isAudio = currentTrack?.type === "audio";
+
+  // Native HTML5 Audio engine for catalog preview tracks
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio || !isAudio || !currentTrack) return;
+
+    audio.volume = Math.max(0, Math.min(1, volume / 100));
+    if (isPlaying) {
+      audio.play().catch(() => {});
+    } else {
+      audio.pause();
+    }
+  }, [currentTrack?.id, currentTrack?.embedUrl, isAudio, isPlaying, volume]);
+
   // Sync Spotify Web API Connect playback when Spotify track changes or play/pause toggles
   useEffect(() => {
-    if (!currentTrack || !session?.user) {
+    if (!currentTrack || !isSpotify || !session?.user) {
       setSpotifyConnectOk(false);
       return;
     }
@@ -85,7 +107,7 @@ export default function UnifiedMediaController() {
     };
 
     triggerSpotifyApi();
-  }, [currentTrack?.id, isPlaying, session?.user]);
+  }, [currentTrack?.id, isSpotify, isPlaying, session?.user]);
 
   if (!currentTrack) return null;
 
@@ -99,14 +121,26 @@ export default function UnifiedMediaController() {
     <div
       className={`fixed bottom-3 sm:bottom-5 z-30 w-auto sm:w-[360px] max-w-[calc(100vw-1.5rem)] transition-all duration-300 animate-fade-in ${positionClasses}`}
     >
+      {isAudio && (
+        <audio
+          ref={audioRef}
+          src={currentTrack.embedUrl}
+          onEnded={() => {
+            if (queue.length > 1) {
+              playNext();
+            }
+          }}
+        />
+      )}
+
       {/* Inline Spotify embed fallback when Spotify Connect device isn't active */}
-      {(!spotifyConnectOk || showSpotifyEmbed) && isPlaying && (
+      {isSpotify && (!spotifyConnectOk || showSpotifyEmbed) && isPlaying && (
         <div className="mb-2 rounded-2xl overflow-hidden border border-neutral-800 bg-black shadow-2xl">
           <iframe
             key={currentTrack.embedUrl}
             src={currentTrack.embedUrl}
             width="100%"
-            height="80"
+            height="152"
             frameBorder="0"
             allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
             loading="lazy"
@@ -116,11 +150,11 @@ export default function UnifiedMediaController() {
       )}
 
       <div className="flex items-center gap-2 px-3 py-2 rounded-2xl bg-neutral-950/95 border border-neutral-800 shadow-2xl backdrop-blur-xl text-white text-xs">
-        {/* Thumbnail / Spotify Icon */}
+        {/* Thumbnail / Icon */}
         <Link
           href="/music"
           className="w-8 h-8 rounded-xl bg-neutral-900 border border-neutral-800 flex items-center justify-center shrink-0 overflow-hidden"
-          title="Open Spotify Music Hub"
+          title="Open Music Hub"
         >
           {currentTrack.thumbnail ? (
             <img
@@ -128,8 +162,10 @@ export default function UnifiedMediaController() {
               alt={currentTrack.title}
               className="w-full h-full object-cover"
             />
-          ) : (
+          ) : isSpotify ? (
             <SpotifyIcon className="w-4 h-4 text-emerald-400" />
+          ) : (
+            <Music className="w-4 h-4 text-sky-400" />
           )}
         </Link>
 
@@ -145,7 +181,7 @@ export default function UnifiedMediaController() {
               }`}
             />
             <span className="truncate">
-              {currentTrack.subtitle || "Spotify"}
+              {currentTrack.subtitle || (isSpotify ? "Spotify" : "Audio")}
             </span>
           </p>
         </div>
@@ -187,7 +223,22 @@ export default function UnifiedMediaController() {
             </button>
           )}
 
-          {spotifyConnectOk && (
+          {isAudio && (
+            <button
+              type="button"
+              onClick={() => setVolume(volume > 0 ? 0 : 80)}
+              className="p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-neutral-900 transition-colors inline-flex"
+              title={volume > 0 ? "Mute" : "Unmute"}
+            >
+              {volume > 0 ? (
+                <Volume2 className="w-3.5 h-3.5" />
+              ) : (
+                <VolumeX className="w-3.5 h-3.5 text-rose-400" />
+              )}
+            </button>
+          )}
+
+          {isSpotify && spotifyConnectOk && (
             <button
               type="button"
               onClick={() => setShowSpotifyEmbed((s) => !s)}
@@ -205,7 +256,7 @@ export default function UnifiedMediaController() {
           <Link
             href="/music"
             className="p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-neutral-900 transition-colors"
-            title="Open Spotify Music Hub"
+            title="Open Music Hub"
           >
             <ExternalLink className="w-3.5 h-3.5" />
           </Link>

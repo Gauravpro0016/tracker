@@ -7,7 +7,6 @@ import AppSidebar from "@/components/layout/AppSidebar";
 import AppHeader from "@/components/layout/AppHeader";
 import WallpaperBackground from "@/components/layout/WallpaperBackground";
 import UnifiedMediaController from "@/components/music/UnifiedMediaController";
-import AlexaCommandListener from "@/components/alexa/AlexaCommandListener";
 import WinterChristmasOverlay from "@/components/effects/WinterChristmasOverlay";
 import OnboardingWizard from "@/components/onboarding/OnboardingWizard";
 import { useTimerStore } from "@/store/timerStore";
@@ -267,11 +266,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         </div>
       </div>
 
-      {/* Unified Music Controller (Spotify Connect & Embed) */}
+      {/* Unified Music Controller (Spotify & Audio Player) */}
       <UnifiedMediaController />
-
-      {/* Alexa Hands-Free Voice & Cloud Command Listener */}
-      <AlexaCommandListener />
 
       {/* Guided Onboarding Wizard */}
       <OnboardingWizard

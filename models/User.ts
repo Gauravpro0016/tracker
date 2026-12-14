@@ -32,11 +32,6 @@ export interface IUser extends Document {
       refreshToken?: string;
       expiresAt?: Date | null;
     };
-    alexa?: {
-      enabled: boolean;
-      linkCode?: string;
-      lastCommandAt?: Date | null;
-    };
   };
   theme: {
     preset: string;
@@ -114,11 +109,6 @@ const UserSchema = new Schema<IUser>(
         accessToken: { type: String, select: false, default: "" },
         refreshToken: { type: String, select: false, default: "" },
         expiresAt: { type: Date, default: null },
-      },
-      alexa: {
-        enabled: { type: Boolean, default: true },
-        linkCode: { type: String, sparse: true, uppercase: true, trim: true },
-        lastCommandAt: { type: Date, default: null },
       },
     },
     theme: {

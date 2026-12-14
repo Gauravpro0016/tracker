@@ -4,7 +4,7 @@ import { auth } from "@/lib/auth";
 import { getAuthenticatedUser } from "@/lib/auth-user";
 import connectToDatabase from "@/lib/mongodb";
 import User from "@/models/User";
-import { isSpotifyConfigured } from "@/lib/integrations";
+import { isSpotifyConfigured, getRequestOrigin } from "@/lib/integrations";
 
 export const dynamic = "force-dynamic";
 
@@ -32,7 +32,7 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  const origin = req.nextUrl.origin || process.env.NEXTAUTH_URL || "http://localhost:3000";
+  const origin = getRequestOrigin(req);
   const redirectUri = `${origin}/api/integrations/spotify/callback`;
   const state = crypto.randomBytes(16).toString("hex");
 
@@ -53,7 +53,7 @@ export async function GET(req: NextRequest) {
     sameSite: "lax",
     path: "/",
     maxAge: 600,
-    secure: process.env.NODE_ENV === "production",
+    secure: origin.startsWith("https://"),
   });
 
   return response;

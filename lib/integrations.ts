@@ -1,6 +1,5 @@
-import crypto from "crypto";
 import connectToDatabase from "@/lib/mongodb";
-import User, { IUser } from "@/models/User";
+import User from "@/models/User";
 
 export function isSpotifyConfigured(): boolean {
   return Boolean(
@@ -19,26 +18,6 @@ export function getRequestOrigin(req: {
     return `${forwardedProto}://${forwardedHost}`;
   }
   return req.nextUrl.origin || process.env.NEXTAUTH_URL || "http://localhost:3000";
-}
-
-export function generateAlexaLinkCode(): string {
-  return `FD-ALX-${crypto.randomBytes(2).toString("hex").toUpperCase()}`;
-}
-
-export async function ensureUserAlexaLinkCode(user: IUser): Promise<string> {
-  if (user.integrations?.alexa?.linkCode) {
-    return user.integrations.alexa.linkCode;
-  }
-
-  await connectToDatabase();
-  const code = generateAlexaLinkCode();
-  await User.findByIdAndUpdate(user._id, {
-    $set: {
-      "integrations.alexa.enabled": true,
-      "integrations.alexa.linkCode": code,
-    },
-  });
-  return code;
 }
 
 /**

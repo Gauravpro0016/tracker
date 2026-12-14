@@ -12,7 +12,6 @@ import { getStorageItem } from "@/lib/storage";
 import { calculateStreaks } from "@/lib/streak";
 import { syncGuestCredits } from "@/lib/guest-credits";
 import AmbientAudioControl from "./AmbientAudioControl";
-import AlexaVoicePill from "@/components/alexa/AlexaVoicePill";
 import WinterThemeControl from "@/components/effects/WinterThemeControl";
 
 function SpotifyIcon({ className = "w-3.5 h-3.5" }: { className?: string }) {
@@ -144,9 +143,6 @@ export default function AppHeader({ setMobileOpen, toggleFullscreen }: HeaderPro
             </span>
           )}
         </Link>
-
-        {/* Alexa Voice Trigger */}
-        <AlexaVoicePill />
 
         {/* Winter & Christmas Effects Toggle */}
         <WinterThemeControl />

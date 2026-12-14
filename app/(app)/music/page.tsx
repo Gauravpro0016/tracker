@@ -20,7 +20,6 @@ import {
   Heart,
   Link2,
   ArrowLeft,
-  Sparkles,
   AlertTriangle,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -49,12 +48,13 @@ function MusicHubContent() {
 
   const [searchResults, setSearchResults] = useState<ParsedMusic[]>([]);
   const [searching, setSearching] = useState(false);
+  const [hasSearched, setHasSearched] = useState(false);
 
   useEffect(() => {
     const connected = searchParams.get("connected");
     const error = searchParams.get("error");
     if (connected === "spotify") {
-      toast.success("Spotify account connected! Your playlists & liked songs are ready.");
+      toast.success("Spotify account connected!");
       setActiveTab("spotify");
     } else if (error) {
       if (error === "spotify_not_configured") {
@@ -67,7 +67,6 @@ function MusicHubContent() {
     }
   }, [searchParams]);
 
-  // Integration connection status
   const { data: statusData, refetch: refetchStatus } = useQuery({
     queryKey: ["integrationsStatus", session?.user?.email],
     queryFn: async () => {
@@ -79,14 +78,17 @@ function MusicHubContent() {
 
   const spotifyConnected = Boolean(statusData?.spotify?.connected);
 
-  // Fetch Spotify personal library when connected
+  // Fetch personal Spotify library when connected (always handles 403 errors gracefully)
   const { data: spotifyLibrary, isLoading: spotifyLibLoading } = useQuery({
     queryKey: ["spotifyLibrary", spotifyConnected],
     enabled: Boolean(session?.user && spotifyConnected),
     queryFn: async () => {
       const res = await fetch("/api/integrations/spotify/library");
-      if (!res.ok) return null;
-      return res.json();
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        return { playlists: [], likedTracks: [], spotifyApiError: data?.error };
+      }
+      return data;
     },
   });
 
@@ -100,6 +102,7 @@ function MusicHubContent() {
   };
 
   const handleOpenPlaylist = async (playlist: ParsedMusic) => {
+    // Curated playlists load directly in the Spotify embed player when Web API playlist tracks require Premium Dev Mode
     setSelectedPlaylist({ id: playlist.id, title: playlist.title });
     setPlaylistLoading(true);
     try {
@@ -109,6 +112,11 @@ function MusicHubContent() {
       if (res.ok) {
         const data = await res.json();
         setPlaylistTracks(data.tracks || []);
+      } else {
+        setPlaylistTracks([]);
+        setSelectedPlaylist(null);
+        playTrack(playlist);
+        toast.success(`Playing ${playlist.title} in player`);
       }
     } finally {
       setPlaylistLoading(false);
@@ -120,12 +128,8 @@ function MusicHubContent() {
     const q = searchQuery.trim();
     if (!q) return;
 
-    if (!spotifyConnected) {
-      toast.error("Connect your Spotify account first to search your catalog.");
-      return;
-    }
-
     setSearching(true);
+    setHasSearched(true);
     setSelectedPlaylist(null);
     try {
       const res = await fetch(
@@ -133,7 +137,11 @@ function MusicHubContent() {
       );
       if (res.ok) {
         const data = await res.json();
-        setSearchResults([...(data.tracks || []), ...(data.playlists || [])]);
+        const combined = [...(data.playlists || []), ...(data.tracks || [])];
+        setSearchResults(combined);
+        if (combined.length === 0) {
+          toast.info("No matching tracks or playlists found. Try another keyword.");
+        }
       } else {
         toast.error("Search failed. Please try again.");
       }
@@ -153,30 +161,25 @@ function MusicHubContent() {
     }
   };
 
+  const hasPersonalPlaylists = (spotifyLibrary?.playlists?.length || 0) > 0;
+  const hasPersonalLikes = (spotifyLibrary?.likedTracks?.length || 0) > 0;
+
   return (
-    <div className="space-y-6 max-w-6xl mx-auto pb-24 animate-fade-in text-white">
+    <div className="space-y-6 max-w-6xl mx-auto pb-28 animate-fade-in text-white">
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-400 mb-1">
             <Headphones className="w-3.5 h-3.5" />
-            <span>Connected Audio Workspace</span>
+            <span>Study Audio Workspace</span>
           </div>
           <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight">
-            Spotify Music Hub
+            Spotify Music &amp; Study Playlists
           </h1>
           <p className="text-xs text-neutral-400">
-            Log in to your Spotify account to browse playlists, liked tracks, and control playback via Alexa.
+            Search music, stream curated Spotify focus playlists, or connect your Spotify account.
           </p>
         </div>
-
-        <Link
-          href="/alexa"
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300 text-xs font-bold transition-colors shrink-0 w-fit"
-        >
-          <Sparkles className="w-3.5 h-3.5" />
-          <span>Alexa Voice Controls</span>
-        </Link>
       </div>
 
       {/* Spotify Account Card */}
@@ -206,7 +209,7 @@ function MusicHubContent() {
               <p className="text-xs text-neutral-400 truncate">
                 {spotifyConnected
                   ? `${statusData?.spotify?.displayName} (${statusData?.spotify?.product || "free"})`
-                  : "Log in to access your Spotify playlists, liked tracks & playback"}
+                  : "Log in to connect your Spotify profile & personal playlists"}
               </p>
             </div>
           </div>
@@ -251,17 +254,27 @@ function MusicHubContent() {
             </span>
           </div>
         )}
+
+        {spotifyConnected && spotifyLibrary?.spotifyApiError && (
+          <div className="p-3 rounded-2xl bg-amber-950/20 border border-amber-800/40 text-[11px] text-amber-200/90 flex items-start gap-2">
+            <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+            <span>
+              <strong>Spotify Private Library API Notice:</strong> Spotify returned{" "}
+              <code className="text-amber-300">{spotifyLibrary.spotifyApiError}</code>.
+              Curated Spotify playlists and music search below continue working normally!
+            </span>
+          </div>
+        )}
       </div>
 
-      {/* Navigation Tabs + Quick Search / Direct URL */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+      {/* Navigation Tabs + Music Search / Direct Link */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="flex items-center gap-2 p-1 rounded-2xl bg-neutral-950 border border-neutral-800 w-fit">
           <button
             type="button"
             onClick={() => {
               setActiveTab("spotify");
               setSelectedPlaylist(null);
-              setSearchResults([]);
             }}
             className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors ${
               activeTab === "spotify"
@@ -270,7 +283,7 @@ function MusicHubContent() {
             }`}
           >
             <SpotifyIcon className="w-3.5 h-3.5" />
-            <span>Spotify</span>
+            <span>Music &amp; Playlists</span>
           </button>
           <button
             type="button"
@@ -286,7 +299,7 @@ function MusicHubContent() {
           </button>
         </div>
 
-        {/* Account Search or Direct Link */}
+        {/* Search & Paste Link */}
         {activeTab !== "ambient" && (
           <div className="flex flex-col sm:flex-row gap-2 flex-1 max-w-2xl">
             <form onSubmit={handleSearch} className="flex-1 flex items-center gap-2">
@@ -296,34 +309,34 @@ function MusicHubContent() {
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search your connected Spotify catalog..."
+                  placeholder="Search songs, artists, lofi, piano, or paste Spotify link..."
                   className="w-full pl-9 pr-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-white"
                 />
               </div>
               <button
                 type="submit"
-                disabled={searching}
-                className="px-4 py-2 rounded-xl bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 text-xs font-semibold"
+                disabled={searching || !searchQuery.trim()}
+                className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs disabled:opacity-50"
               >
                 {searching ? "..." : "Search"}
               </button>
             </form>
 
             <form onSubmit={handlePlayUrl} className="flex items-center gap-1.5">
-              <div className="relative">
+              <div className="relative flex-1 sm:flex-initial">
                 <Link2 className="w-3.5 h-3.5 text-neutral-500 absolute left-3 top-2.5" />
                 <input
                   type="text"
                   value={customUrl}
                   onChange={(e) => setCustomUrl(e.target.value)}
-                  placeholder="Or paste Spotify link..."
-                  className="w-40 sm:w-48 pl-8 pr-2.5 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-white"
+                  placeholder="Spotify URL..."
+                  className="w-full sm:w-44 pl-8 pr-2.5 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-white"
                 />
               </div>
               <button
                 type="submit"
                 disabled={!customUrl.trim()}
-                className="px-3 py-2 rounded-xl bg-white text-black font-bold text-xs hover:bg-neutral-200 disabled:opacity-40"
+                className="px-3 py-2 rounded-xl bg-white text-black font-bold text-xs hover:bg-neutral-200 disabled:opacity-40 shrink-0"
               >
                 Play
               </button>
@@ -405,176 +418,175 @@ function MusicHubContent() {
       )}
 
       {/* Search Results */}
-      {searchResults.length > 0 && activeTab !== "ambient" && !selectedPlaylist && (
+      {hasSearched && activeTab !== "ambient" && !selectedPlaylist && (
         <div className="p-5 rounded-3xl bg-neutral-950/80 border border-neutral-800 space-y-3">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-bold">Search Results ({searchResults.length})</h3>
             <button
               type="button"
-              onClick={() => setSearchResults([])}
+              onClick={() => {
+                setSearchResults([]);
+                setHasSearched(false);
+              }}
               className="text-xs text-neutral-400 hover:text-white"
             >
               Clear
             </button>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-            {searchResults.map((item) => (
-              <button
-                key={`${item.type}-${item.id}`}
-                type="button"
-                onClick={() => {
-                  if (item.mediaType === "playlist") {
-                    handleOpenPlaylist(item);
-                  } else {
-                    playTrack(
-                      item,
-                      searchResults.filter((r) => r.mediaType !== "playlist")
-                    );
-                    toast.success(`Playing ${item.title}`);
-                  }
-                }}
-                className="p-3 rounded-2xl bg-neutral-900/60 hover:bg-neutral-900 border border-neutral-800 text-left flex items-center gap-3"
-              >
-                <div className="w-10 h-10 rounded-xl bg-neutral-800 overflow-hidden shrink-0 flex items-center justify-center">
-                  {item.thumbnail ? (
-                    <img src={item.thumbnail} alt={item.title} className="w-full h-full object-cover" />
-                  ) : (
-                    <Music className="w-4 h-4 text-neutral-400" />
-                  )}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs font-bold text-white truncate">{item.title}</p>
-                  <p className="text-[11px] text-neutral-400 truncate">{item.subtitle}</p>
-                </div>
-                <Play className="w-4 h-4 text-neutral-400 shrink-0" />
-              </button>
-            ))}
-          </div>
+
+          {searching ? (
+            <div className="py-8 flex items-center justify-center gap-2 text-xs text-neutral-400">
+              <Loader2 className="w-4 h-4 animate-spin" />
+              <span>Searching music catalog...</span>
+            </div>
+          ) : searchResults.length === 0 ? (
+            <p className="text-xs text-neutral-400 py-4">
+              No tracks or playlists matched &ldquo;{searchQuery}&rdquo;. Try searching e.g. &ldquo;lofi&rdquo;, &ldquo;piano&rdquo;, &ldquo;jazz&rdquo;, or an artist name.
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              {searchResults.map((item) => {
+                const isActive =
+                  currentTrack?.id === item.id && currentTrack?.type === item.type;
+                return (
+                  <button
+                    key={`${item.type}-${item.id}`}
+                    type="button"
+                    onClick={() => {
+                      if (isActive) {
+                        togglePlay();
+                      } else if (item.mediaType === "playlist") {
+                        playTrack(item);
+                        toast.success(`Playing ${item.title}`);
+                      } else {
+                        playTrack(
+                          item,
+                          searchResults.filter((r) => r.mediaType !== "playlist")
+                        );
+                        toast.success(`Playing ${item.title}`);
+                      }
+                    }}
+                    className={`p-3 rounded-2xl border text-left flex items-center gap-3 transition-all ${
+                      isActive
+                        ? "bg-neutral-800 border-white"
+                        : "bg-neutral-900/60 hover:bg-neutral-900 border-neutral-800"
+                    }`}
+                  >
+                    <div className="w-10 h-10 rounded-xl bg-neutral-800 overflow-hidden shrink-0 flex items-center justify-center">
+                      {item.thumbnail ? (
+                        <img
+                          src={item.thumbnail}
+                          alt={item.title}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <Music className="w-4 h-4 text-neutral-400" />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-bold text-white truncate">{item.title}</p>
+                      <p className="text-[11px] text-neutral-400 truncate">{item.subtitle}</p>
+                    </div>
+                    {isActive && isPlaying ? (
+                      <Pause className="w-4 h-4 text-emerald-400 shrink-0" />
+                    ) : (
+                      <Play className="w-4 h-4 text-emerald-400 shrink-0" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 
-      {/* SPOTIFY TAB */}
+      {/* SPOTIFY & PLAYLISTS TAB */}
       {activeTab === "spotify" && !selectedPlaylist && (
         <div className="space-y-6">
-          {spotifyConnected ? (
-            spotifyLibLoading ? (
-              <div className="p-10 rounded-3xl bg-neutral-950/70 border border-neutral-800 flex items-center justify-center gap-2 text-xs text-neutral-400">
-                <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Loading your Spotify playlists &amp; liked tracks...</span>
-              </div>
-            ) : (
-              <>
-                {/* User Playlists */}
-                <div className="p-5 rounded-3xl bg-neutral-950/70 border border-neutral-800 space-y-3">
-                  <h3 className="text-sm font-bold flex items-center gap-2">
-                    <ListMusic className="w-4 h-4 text-emerald-400" />
-                    <span>
-                      Your Spotify Playlists ({spotifyLibrary?.playlists?.length || 0})
-                    </span>
-                  </h3>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                    {(spotifyLibrary?.playlists || []).map((pl: ParsedMusic) => (
-                      <div
-                        key={pl.id}
-                        className="p-3 rounded-2xl bg-neutral-900/60 border border-neutral-800 flex items-center gap-3 justify-between"
-                      >
-                        <button
-                          type="button"
-                          onClick={() => handleOpenPlaylist(pl)}
-                          className="flex items-center gap-3 min-w-0 flex-1 text-left"
-                        >
-                          <div className="w-11 h-11 rounded-xl bg-neutral-800 overflow-hidden shrink-0 flex items-center justify-center">
-                            {pl.thumbnail ? (
-                              <img
-                                src={pl.thumbnail}
-                                alt={pl.title}
-                                className="w-full h-full object-cover"
-                              />
-                            ) : (
-                              <SpotifyIcon className="w-5 h-5 text-emerald-400" />
-                            )}
-                          </div>
-                          <div className="min-w-0">
-                            <p className="text-xs font-bold text-white truncate">{pl.title}</p>
-                            <p className="text-[11px] text-neutral-400 truncate">{pl.subtitle}</p>
-                          </div>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            playTrack(pl);
-                            toast.success(`Playing ${pl.title}`);
-                          }}
-                          className="p-2 rounded-xl bg-emerald-500 text-black hover:bg-emerald-400 shrink-0"
-                          title="Play playlist"
-                        >
-                          <Play className="w-3.5 h-3.5 fill-black" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                </div>
+          {spotifyConnected && spotifyLibLoading && (
+            <div className="p-8 rounded-3xl bg-neutral-950/70 border border-neutral-800 flex items-center justify-center gap-2 text-xs text-neutral-400">
+              <Loader2 className="w-4 h-4 animate-spin" />
+              <span>Loading your Spotify playlists &amp; liked tracks...</span>
+            </div>
+          )}
 
-                {/* Liked Tracks */}
-                {spotifyLibrary?.likedTracks?.length > 0 && (
-                  <div className="p-5 rounded-3xl bg-neutral-950/70 border border-neutral-800 space-y-3">
-                    <h3 className="text-sm font-bold flex items-center gap-2">
-                      <Heart className="w-4 h-4 text-emerald-400" />
-                      <span>Liked Songs</span>
-                    </h3>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                      {spotifyLibrary.likedTracks.map((t: ParsedMusic) => (
-                        <button
-                          key={t.id}
-                          type="button"
-                          onClick={() => {
-                            playTrack(t, spotifyLibrary.likedTracks);
-                            toast.success(`Playing ${t.title}`);
-                          }}
-                          className="p-3 rounded-2xl bg-neutral-900/60 hover:bg-neutral-900 border border-neutral-800 text-left flex items-center gap-3"
-                        >
-                          <div className="w-10 h-10 rounded-xl bg-neutral-800 overflow-hidden shrink-0">
-                            {t.thumbnail && (
-                              <img
-                                src={t.thumbnail}
-                                alt={t.title}
-                                className="w-full h-full object-cover"
-                              />
-                            )}
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <p className="text-xs font-bold text-white truncate">{t.title}</p>
-                            <p className="text-[11px] text-neutral-400 truncate">{t.subtitle}</p>
-                          </div>
-                          <Play className="w-4 h-4 text-emerald-400 shrink-0" />
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </>
-            )
-          ) : (
+          {/* User's Personal Spotify Playlists (when returned by API) */}
+          {hasPersonalPlaylists && (
             <div className="p-5 rounded-3xl bg-neutral-950/70 border border-neutral-800 space-y-3">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold">
-                  Quick Focus Playlists (Connect Spotify above for your personal library)
-                </h3>
+              <h3 className="text-sm font-bold flex items-center gap-2">
+                <ListMusic className="w-4 h-4 text-emerald-400" />
+                <span>Your Spotify Playlists ({spotifyLibrary.playlists.length})</span>
+              </h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                {spotifyLibrary.playlists.map((pl: ParsedMusic) => (
+                  <div
+                    key={pl.id}
+                    className="p-3 rounded-2xl bg-neutral-900/60 border border-neutral-800 flex items-center gap-3 justify-between"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => handleOpenPlaylist(pl)}
+                      className="flex items-center gap-3 min-w-0 flex-1 text-left"
+                    >
+                      <div className="w-11 h-11 rounded-xl bg-neutral-800 overflow-hidden shrink-0 flex items-center justify-center">
+                        {pl.thumbnail ? (
+                          <img
+                            src={pl.thumbnail}
+                            alt={pl.title}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <SpotifyIcon className="w-5 h-5 text-emerald-400" />
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-white truncate">{pl.title}</p>
+                        <p className="text-[11px] text-neutral-400 truncate">{pl.subtitle}</p>
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playTrack(pl);
+                        toast.success(`Playing ${pl.title}`);
+                      }}
+                      className="p-2 rounded-xl bg-emerald-500 text-black hover:bg-emerald-400 shrink-0"
+                      title="Play playlist"
+                    >
+                      <Play className="w-3.5 h-3.5 fill-black" />
+                    </button>
+                  </div>
+                ))}
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {SPOTIFY_PRESETS.map((preset) => (
+            </div>
+          )}
+
+          {/* User's Liked Tracks */}
+          {hasPersonalLikes && (
+            <div className="p-5 rounded-3xl bg-neutral-950/70 border border-neutral-800 space-y-3">
+              <h3 className="text-sm font-bold flex items-center gap-2">
+                <Heart className="w-4 h-4 text-emerald-400" />
+                <span>Liked Songs</span>
+              </h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                {spotifyLibrary.likedTracks.map((t: ParsedMusic) => (
                   <button
-                    key={preset.id}
+                    key={t.id}
                     type="button"
                     onClick={() => {
-                      playPreset(preset);
-                      toast.success(`Playing ${preset.title}`);
+                      playTrack(t, spotifyLibrary.likedTracks);
+                      toast.success(`Playing ${t.title}`);
                     }}
-                    className="p-3 rounded-2xl bg-neutral-900/60 hover:bg-neutral-900 border border-neutral-800 text-left flex items-center justify-between gap-3"
+                    className="p-3 rounded-2xl bg-neutral-900/60 hover:bg-neutral-900 border border-neutral-800 text-left flex items-center gap-3"
                   >
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold text-white truncate">{preset.title}</p>
-                      <p className="text-[11px] text-neutral-400 truncate">{preset.subtitle}</p>
+                    <div className="w-10 h-10 rounded-xl bg-neutral-800 overflow-hidden shrink-0">
+                      {t.thumbnail && (
+                        <img src={t.thumbnail} alt={t.title} className="w-full h-full object-cover" />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-bold text-white truncate">{t.title}</p>
+                      <p className="text-[11px] text-neutral-400 truncate">{t.subtitle}</p>
                     </div>
                     <Play className="w-4 h-4 text-emerald-400 shrink-0" />
                   </button>
@@ -582,6 +594,62 @@ function MusicHubContent() {
               </div>
             </div>
           )}
+
+          {/* Always-visible Curated Spotify Study Playlists */}
+          <div className="p-5 rounded-3xl bg-neutral-950/70 border border-neutral-800 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-bold flex items-center gap-2">
+                <SpotifyIcon className="w-4 h-4 text-emerald-400" />
+                <span>Spotify Study Playlists ({SPOTIFY_PRESETS.length})</span>
+              </h3>
+              <span className="text-[11px] text-neutral-500">Click any playlist to stream</span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              {SPOTIFY_PRESETS.map((preset) => {
+                const isActive = currentTrack?.id === preset.id;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => {
+                      if (isActive) {
+                        togglePlay();
+                      } else {
+                        playPreset(preset);
+                        toast.success(`Playing ${preset.title}`);
+                      }
+                    }}
+                    className={`p-3 rounded-2xl border text-left flex items-center gap-3 transition-all ${
+                      isActive
+                        ? "bg-neutral-800 border-white shadow-lg"
+                        : "bg-neutral-900/60 hover:bg-neutral-900 border-neutral-800"
+                    }`}
+                  >
+                    <div className="w-12 h-12 rounded-xl bg-neutral-800 overflow-hidden shrink-0 flex items-center justify-center">
+                      {preset.thumbnail ? (
+                        <img
+                          src={preset.thumbnail}
+                          alt={preset.title}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <SpotifyIcon className="w-5 h-5 text-emerald-400" />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-bold text-white truncate">{preset.title}</p>
+                      <p className="text-[11px] text-neutral-400 truncate">{preset.subtitle}</p>
+                    </div>
+                    {isActive && isPlaying ? (
+                      <Pause className="w-4 h-4 text-emerald-400 shrink-0" />
+                    ) : (
+                      <Play className="w-4 h-4 text-emerald-400 shrink-0" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
       )}
 
