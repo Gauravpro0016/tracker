@@ -127,9 +127,11 @@ export default function AppHeader({ setMobileOpen, toggleFullscreen }: HeaderPro
       {/* Left: Mobile hamburger, Active Page & Running Timer Status */}
       <div className="flex items-center gap-2 sm:gap-3 min-w-0">
         <button
+          type="button"
           onClick={() => setMobileOpen(true)}
           className="lg:hidden h-8 w-8 flex items-center justify-center rounded-xl text-neutral-300 hover:text-white hover:bg-white/[0.08] border border-white/[0.1] shrink-0 transition-colors"
           title="Open Menu"
+          aria-label="Open navigation menu"
         >
           <Menu className="w-4 h-4" />
         </button>
@@ -149,9 +151,11 @@ export default function AppHeader({ setMobileOpen, toggleFullscreen }: HeaderPro
               {formatTime(displaySeconds, true)}
             </span>
             <button
+              type="button"
               onClick={isRunning ? pause : resume}
               className="p-0.5 hover:text-white text-neutral-400 shrink-0"
               title={isRunning ? "Pause" : "Resume"}
+              aria-label={isRunning ? "Pause timer" : "Resume timer"}
             >
               {isRunning ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
             </button>
@@ -167,6 +171,7 @@ export default function AppHeader({ setMobileOpen, toggleFullscreen }: HeaderPro
           onClick={() => window.dispatchEvent(new CustomEvent("focusdesk:open-command-palette"))}
           className="h-8 px-2 sm:px-2.5 rounded-lg border border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.07] text-neutral-400 hover:text-white transition-colors flex items-center gap-2 text-xs shrink-0"
           title="Quick Command Palette (Ctrl+K)"
+          aria-label="Open Quick Command Palette"
         >
           <Search className="w-3.5 h-3.5 shrink-0" />
           <span className="hidden md:inline text-neutral-400">Command</span>
@@ -240,9 +245,11 @@ export default function AppHeader({ setMobileOpen, toggleFullscreen }: HeaderPro
 
         {/* Fullscreen button */}
         <button
+          type="button"
           onClick={toggleFullscreen}
           className="hidden sm:flex h-8 w-8 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.03] text-neutral-400 hover:text-white hover:bg-white/[0.07] transition-colors shrink-0"
           title="Fullscreen Mode (F)"
+          aria-label="Toggle fullscreen timer mode"
         >
           <Maximize className="w-3.5 h-3.5" />
         </button>

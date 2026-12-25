@@ -166,16 +166,20 @@ function AppSidebar({ mobileOpen, setMobileOpen }: SidebarProps) {
             {!isCompact && (
               <div className="flex items-center gap-1">
                 <button
+                  type="button"
                   onClick={() => setCollapsed(true)}
-                  className="hidden lg:flex p-1.5 rounded-lg text-neutral-500 hover:text-white hover:bg-neutral-900 transition-colors"
+                  className="hidden lg:flex p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-neutral-900 transition-colors"
                   title="Collapse sidebar"
+                  aria-label="Collapse sidebar"
                 >
                   <ChevronLeft className="w-4 h-4" />
                 </button>
                 <button
+                  type="button"
                   onClick={() => setMobileOpen(false)}
                   className="lg:hidden p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-neutral-900 transition-colors"
                   title="Close menu"
+                  aria-label="Close navigation menu"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -187,9 +191,11 @@ function AppSidebar({ mobileOpen, setMobileOpen }: SidebarProps) {
           {isCompact && (
             <div className="hidden lg:flex justify-center pt-2.5 pb-1 shrink-0">
               <button
+                type="button"
                 onClick={() => setCollapsed(false)}
-                className="p-1.5 rounded-lg text-neutral-500 hover:text-white hover:bg-neutral-900 border border-transparent hover:border-neutral-800 transition-colors"
+                className="p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-neutral-900 border border-transparent hover:border-neutral-800 transition-colors"
                 title="Expand sidebar"
+                aria-label="Expand sidebar"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
@@ -197,7 +203,7 @@ function AppSidebar({ mobileOpen, setMobileOpen }: SidebarProps) {
           )}
 
           {/* Navigation Sections */}
-          <nav className="flex-1 overflow-y-auto overscroll-contain px-2.5 py-3 space-y-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <nav aria-label="Workspace Navigation" className="flex-1 overflow-y-auto overscroll-contain px-2.5 py-3 space-y-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {navGroups.map((group, groupIdx) => (
               <div key={group.title} className="space-y-0.5">
                 {!isCompact ? (
@@ -318,9 +324,11 @@ function AppSidebar({ mobileOpen, setMobileOpen }: SidebarProps) {
 
               {!isCompact && (
                 <button
+                  type="button"
                   onClick={handleSignOut}
-                  className="p-1.5 text-neutral-500 hover:text-white hover:bg-neutral-800 rounded-lg transition-colors shrink-0"
+                  className="p-1.5 text-neutral-400 hover:text-white hover:bg-neutral-800 rounded-lg transition-colors shrink-0"
                   title="Sign out"
+                  aria-label="Sign out"
                 >
                   <LogOut className="w-4 h-4" />
                 </button>

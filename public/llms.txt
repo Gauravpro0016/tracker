@@ -1,0 +1,28 @@
+# FocusDesk
+
+> Focus Better, Achieve Better — A calm, distraction-free Study OS combining a Pomodoro & deep-work timer, Notion-style active-recall notes, spaced-repetition flashcards, a study planner, handwritten answer sheet PDF grading, and an AI Study Coach powered by earned study credits.
+
+## Key Facts
+- **Product Name:** FocusDesk
+- **Category:** Student Productivity, Study Tracker, Pomodoro Timer, AI Academic Coach
+- **Pricing:** Free to use (Guest Mode with local browser persistence, or free account with cloud sync and earned AI Credits; no ads)
+- **Creator:** Gaurav (FocusDesk Team)
+- **Primary Languages & Standards:** English, LaTeX/KaTeX math formatting, Pomodoro & Spaced Repetition (SM-2)
+
+## Core Features & Canonical Pages
+- [Home & Workspace Overview](/): Interactive preview of the Focus Timer, Study Notes, and Study Planner plus FAQ.
+- [Focus Timer](/timer): Pomodoro (25/5, 50/10, custom cycles), Countdown, and Stopwatch timer with flip-clock typography, fullscreen mode, Focus Garden tree, Strict Focus tab guard, 20-20-20 eye-care reminders, and task checklist.
+- [Study Notes & Flashcards](/notes): Notion-style block editor with `/` slash commands, collapsible Q&A toggles, checklists, code/formula blocks, Markdown export, and automatic SM-2 spaced-repetition flashcards.
+- [Study Planner & Exam Countdowns](/planner): Daily/weekly time-blocked study planner, Kanban board, recurring blocks, `.ics` calendar export, exam countdowns, and 1-click Focus Timer launch.
+- [AI Study Coach & Voice Tutor](/ai): Multimodal Gemini-powered tutor with real-time speech-to-text voice input, image problem solving, KaTeX math rendering, study plan generator, adaptive quizzes, and full history.
+- [Handwritten Answer Sheet Checker](/grader): Upload a question paper (PDF/images or text) and handwritten answer sheets (PDF or photos) to receive step-by-step marks, transcribed answers, strong/weak topic diagnostics, flashcards/revision scheduling, and printable PDF evaluation reports.
+- [Study Lab Tools](/tools): Eisenhower Priority Matrix, Cloze fill-in-the-blank trainer, Feynman Technique worksheet, reading pacer, and GPA/study estimator.
+- [Analytics & Weekly Study Reports](/analytics): Daily/hourly charts, 365-day study heatmap, CSV export, and printable/emailable [Weekly Study Reports](/report).
+- [Music & Ambient Focus Audio](/music): YouTube video/playlist playback, Spotify focus playlists, and multi-layer Web Audio ambient soundscapes (rain, pink/brown noise, forest wind, alpha binaural, lo-fi).
+- [Achievements, Leaderboards & AI Credits](/leaderboard): Milestone badges (1h–1000h), streaks, and partner referral rewards (+50 starter credits, +100 per referral).
+
+## Frequently Asked Questions
+- **Is FocusDesk free?** Yes. Core focus tracking, notes, flashcards, planner, analytics, and starter AI Credits are free with zero ads.
+- **Can I use FocusDesk without signing up?** Yes. Guest Mode works immediately in your browser and automatically syncs study logs if you create a free account later.
+- **How does the Answer Sheet Checker work?** Upload a question paper and handwritten answer sheets as PDFs or photos, choose lenient/standard/strict marking, and receive question-by-question marks, mistake explanations, strong vs. weak topics, and a printable PDF report.
+- **How do AI Credits work?** New accounts receive +50 starter AI Credits, +50 for onboarding, +25 to +600 from study milestone badges, and +100 per referred friend.

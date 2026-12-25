@@ -245,6 +245,12 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen flex flex-col relative text-white w-full max-w-full overflow-x-hidden">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:rounded-xl focus:bg-white focus:text-black focus:text-xs focus:font-bold"
+      >
+        Skip to main content
+      </a>
       {/* Dynamic Wallpaper & Overlay */}
       <WallpaperBackground />
 
@@ -270,6 +276,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             />
           )}
           <main
+            id="main-content"
             className={
               isFullscreen
                 ? "flex-1 w-full h-full p-0 flex flex-col min-w-0"

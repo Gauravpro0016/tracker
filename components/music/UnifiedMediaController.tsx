@@ -272,6 +272,7 @@ export default function UnifiedMediaController() {
               onClick={playPrev}
               className="p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-white/[0.06] transition-colors inline-flex"
               title="Previous track"
+              aria-label="Previous track"
             >
               <SkipBack className="w-3.5 h-3.5" />
             </button>
@@ -282,6 +283,7 @@ export default function UnifiedMediaController() {
             onClick={togglePlay}
             className="p-1.5 rounded-xl bg-white text-black hover:bg-neutral-200 transition-colors"
             title={isPlaying ? "Pause" : "Play"}
+            aria-label={isPlaying ? "Pause music" : "Play music"}
           >
             {isPlaying ? (
               <Pause className="w-3.5 h-3.5 fill-black" />
@@ -296,6 +298,7 @@ export default function UnifiedMediaController() {
               onClick={playNext}
               className="p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-white/[0.06] transition-colors inline-flex"
               title="Next track"
+              aria-label="Next track"
             >
               <SkipForward className="w-3.5 h-3.5" />
             </button>
@@ -307,6 +310,7 @@ export default function UnifiedMediaController() {
               onClick={() => setVolume(volume > 0 ? 0 : 80)}
               className="p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-white/[0.06] transition-colors inline-flex"
               title={volume > 0 ? "Mute" : "Unmute"}
+              aria-label={volume > 0 ? "Mute audio" : "Unmute audio"}
             >
               {volume > 0 ? (
                 <Volume2 className="w-3.5 h-3.5" />
@@ -322,6 +326,7 @@ export default function UnifiedMediaController() {
               onClick={() => setShowEmbed((s) => !s)}
               className="p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-white/[0.06] transition-colors"
               title={showEmbed ? "Minimize video/embed (audio keeps playing)" : "Show player embed"}
+              aria-label={showEmbed ? "Minimize embedded player" : "Expand embedded player"}
             >
               {showEmbed ? (
                 <ChevronDown className="w-3.5 h-3.5" />
@@ -335,6 +340,7 @@ export default function UnifiedMediaController() {
             href="/music"
             className="hidden sm:inline-flex p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-white/[0.06] transition-colors"
             title="Open Music Hub"
+            aria-label="Open Music Hub"
           >
             <ExternalLink className="w-3.5 h-3.5" />
           </Link>
@@ -344,6 +350,7 @@ export default function UnifiedMediaController() {
             onClick={stopMusic}
             className="p-1.5 rounded-lg text-neutral-400 hover:text-rose-400 hover:bg-white/[0.06] transition-colors"
             title="Stop & clear track"
+            aria-label="Stop music and close player"
           >
             <X className="w-3.5 h-3.5" />
           </button>

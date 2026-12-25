@@ -1340,7 +1340,9 @@ export default function AIPage() {
                       className="w-full h-full object-cover"
                     />
                     <button
+                      type="button"
                       onClick={() => setAttachedImage(null)}
+                      aria-label="Remove attached image"
                       className="absolute -top-1 -right-1 bg-black/80 rounded-full p-0.5 text-neutral-400 hover:text-white"
                     >
                       <XCircle className="w-3.5 h-3.5" />
@@ -1365,12 +1367,17 @@ export default function AIPage() {
                   className="flex items-center gap-1.5 sm:gap-2"
                 >
                   {/* Image Upload Button */}
-                  <label className="p-2 sm:p-2.5 rounded-xl border border-neutral-800 bg-neutral-900 text-neutral-400 hover:text-white hover:border-neutral-700 cursor-pointer transition-all shrink-0">
+                  <label
+                    aria-label="Upload problem image"
+                    title="Upload problem image"
+                    className="p-2 sm:p-2.5 rounded-xl border border-neutral-800 bg-neutral-900 text-neutral-400 hover:text-white hover:border-neutral-700 cursor-pointer transition-all shrink-0"
+                  >
                     <ImageIcon className="w-4 h-4" />
                     <input
                       type="file"
                       accept="image/*"
                       onChange={handleImageUpload}
+                      aria-label="Upload image file"
                       className="hidden"
                     />
                   </label>
@@ -1379,6 +1386,7 @@ export default function AIPage() {
                   <button
                     type="button"
                     onClick={toggleRecording}
+                    aria-label={isRecording ? "Stop voice recording" : "Start voice dictation"}
                     className={`p-2 sm:p-2.5 rounded-xl border transition-all shrink-0 ${
                       isRecording
                         ? "bg-red-500 text-white border-red-400 shadow-lg shadow-red-500/30 scale-105"
@@ -1407,6 +1415,7 @@ export default function AIPage() {
                   <button
                     type="submit"
                     disabled={coachLoading || (!coachInput.trim() && !attachedImage && !attachedAudio)}
+                    aria-label="Send message to AI Study Coach"
                     className="px-2.5 sm:px-3 py-2 sm:py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white disabled:opacity-40 disabled:cursor-not-allowed transition-all font-semibold shadow-md shadow-violet-600/20 shrink-0 flex items-center gap-1.5"
                     title={`Send message (${attachedImage || attachedAudio ? AI_COSTS.COACH_MULTIMODAL : AI_COSTS.COACH_TEXT} AI Credits)`}
                   >

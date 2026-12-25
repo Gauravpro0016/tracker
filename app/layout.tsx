@@ -1,25 +1,29 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
-import "katex/dist/katex.min.css";
 import AppProviders from "@/components/providers/AppProviders";
-import { Analytics } from "@vercel/analytics/next"
-import { SpeedInsights } from "@vercel/speed-insights/next"
+import { Analytics } from "@vercel/analytics/next";
+import { SpeedInsights } from "@vercel/speed-insights/next";
+
 const inter = Inter({
   subsets: ["latin"],
   variable: "--font-inter",
   display: "swap",
 });
 
+const SITE_URL = (process.env.NEXTAUTH_URL || "https://focusdesk.app").replace(/\/+$/, "");
+
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXTAUTH_URL || "https://focusdesk.app"),
+  metadataBase: new URL(SITE_URL),
+  applicationName: "FocusDesk",
+  category: "education",
   title: {
     default:
       "FocusDesk — Focus Better, Achieve Better | Study Tracker & AI Coach",
     template: "%s | FocusDesk — Focus Better, Achieve Better",
   },
   description:
-    "Focus Better, Achieve Better. Free aesthetic study tracker, Pomodoro timer, weekly study reports, AI coach with earned credits, and habit planner.",
+    "Focus Better, Achieve Better. Free aesthetic study tracker, Pomodoro timer, Notion-style notes & flashcards, handwritten answer sheet PDF grader, weekly study reports, and AI Study Coach.",
   keywords: [
     "study tracker",
     "aesthetic study tracker",
@@ -28,39 +32,45 @@ export const metadata: Metadata = {
     "study tracker app free",
     "exam countdown tracker",
     "student productivity tracker",
+    "ai study coach",
+    "handwritten answer sheet checker",
+    "spaced repetition flashcards",
     "study hours milestone tracker",
   ],
-  authors: [{ name: "FocusDesk Team" }],
+  authors: [{ name: "Gaurav" }, { name: "FocusDesk Team" }],
+  creator: "Gaurav",
+  publisher: "FocusDesk",
+  alternates: {
+    canonical: "/",
+  },
   openGraph: {
-    title: "FocusDesk — Free Aesthetic Study Tracker & Pomodoro Timer",
+    title: "FocusDesk — Focus Better, Achieve Better | Study Tracker & AI Coach",
     description:
-      "Track study hours, daily streaks, exam countdowns, and aesthetic ambient sounds without distractions.",
-    url: "https://focusdesk.app",
+      "Track study hours, daily streaks, exam countdowns, Notion-style active recall notes, handwritten answer grading, and ambient focus audio without distractions.",
+    url: SITE_URL,
     siteName: "FocusDesk",
     locale: "en_US",
     type: "website",
-    images: [
-      {
-        url: "/og-image.png",
-        width: 1200,
-        height: 630,
-        alt: "FocusDesk Aesthetic Study Tracker",
-      },
-    ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "FocusDesk — Minimalist Study Tracker & Timer",
+    title: "FocusDesk — Focus Better, Achieve Better | Study OS",
     description:
-      "Track study hours, daily streaks, and study achievements with ambient soundscapes.",
-    images: ["/og-image.png"],
+      "Track study hours, daily streaks, flashcards, exam plans, and study achievements with AI Study Coach.",
   },
   robots: {
     index: true,
     follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-snippet": -1,
+      "max-image-preview": "large",
+      "max-video-preview": -1,
+    },
   },
   verification: {
-    google: "taPuhwoWJwrsm9V2Wg80muNi5FrpxHG2-poPn7Bhy_g", 
+    google: "taPuhwoWJwrsm9V2Wg80muNi5FrpxHG2-poPn7Bhy_g",
   },
   icons: {
     icon: "/favicon.ico",
@@ -80,6 +90,65 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const structuredData = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        "@id": `${SITE_URL}/#organization`,
+        name: "FocusDesk",
+        url: SITE_URL,
+        logo: `${SITE_URL}/favicon.ico`,
+        founder: {
+          "@type": "Person",
+          name: "Gaurav",
+        },
+      },
+      {
+        "@type": "WebSite",
+        "@id": `${SITE_URL}/#website`,
+        url: SITE_URL,
+        name: "FocusDesk",
+        description:
+          "Calm, distraction-free Study OS for students featuring Pomodoro timers, Notion-style notes, flashcards, study planner, handwritten answer checker, and AI Study Coach.",
+        publisher: {
+          "@id": `${SITE_URL}/#organization`,
+        },
+        inLanguage: "en-US",
+      },
+      {
+        "@type": "WebApplication",
+        "@id": `${SITE_URL}/#app`,
+        name: "FocusDesk",
+        url: SITE_URL,
+        applicationCategory: "EducationalApplication",
+        applicationSubCategory: "Study Tracker & Pomodoro Timer",
+        operatingSystem: "All",
+        browserRequirements: "Requires JavaScript",
+        isAccessibleForFree: true,
+        offers: {
+          "@type": "Offer",
+          price: "0",
+          priceCurrency: "USD",
+        },
+        creator: {
+          "@id": `${SITE_URL}/#organization`,
+        },
+        description:
+          "Minimalist study tracker, Pomodoro timer, Notion-style notes, SM-2 flashcards, study planner, handwritten answer sheet PDF grader, and AI Study Coach for students.",
+        featureList: [
+          "Pomodoro, Countdown, and Stopwatch study timer with fullscreen mode",
+          "Notion-style slash-command study notes and SM-2 spaced-repetition flashcards",
+          "Study planner with weekly calendar, Kanban board, .ics export, and exam countdowns",
+          "Handwritten answer sheet checker and PDF evaluation reports",
+          "AI Study Coach with real-time voice speech-to-text and KaTeX math steps",
+          "Step-by-step hour milestone badges (1h to 1000h) and daily streaks",
+          "Multi-layer ambient study sounds, YouTube playlists, and Spotify focus mixes",
+        ],
+      },
+    ],
+  };
+
   return (
     <html
       lang="en"
@@ -87,39 +156,18 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <head>
+        <link rel="alternate" type="text/plain" href="/llms.txt" title="LLM Context" />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
-            __html: JSON.stringify({
-              "@context": "https://schema.org",
-              "@type": "WebApplication",
-              name: "FocusDesk",
-              applicationCategory: "EducationalApplication, Productivity",
-              operatingSystem: "All",
-              browserRequirements: "Requires JavaScript",
-              offers: {
-                "@type": "Offer",
-                price: "0",
-                priceCurrency: "USD",
-              },
-              description:
-                "Minimalist study tracker, Pomodoro timer, habit planner, and study achievement tracker for students.",
-              featureList: [
-                "Pomodoro & Stopwatch study timer",
-                "Step-by-step hour milestone badges (1h to 1000h)",
-                "Daily streak tracking with timezone reset",
-                "Habit tracker & weekly study heatmaps",
-                "Background ambient study sounds (Rain, Cafe, Lofi, White Noise)",
-                "Exam countdown and study session scheduler",
-              ],
-            }),
+            __html: JSON.stringify(structuredData),
           }}
         />
       </head>
       <body className="min-h-screen bg-black text-white antialiased font-sans selection:bg-neutral-800 selection:text-white">
         <AppProviders>{children}</AppProviders>
-      <Analytics/>
-      <SpeedInsights/>
+        <Analytics />
+        <SpeedInsights />
       </body>
     </html>
   );

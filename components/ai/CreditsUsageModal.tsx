@@ -63,6 +63,9 @@ export default function CreditsUsageModal({
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="AI Credits and Usage"
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-sm animate-fade-in"
       onClick={onClose}
     >
@@ -86,6 +89,7 @@ export default function CreditsUsageModal({
           <button
             type="button"
             onClick={onClose}
+            aria-label="Close AI Credits modal"
             className="p-1.5 rounded-xl text-neutral-400 hover:text-white hover:bg-neutral-900 transition-colors"
           >
             <X className="w-4 h-4" />

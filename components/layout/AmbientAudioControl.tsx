@@ -83,6 +83,8 @@ export default function AmbientAudioControl() {
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
+        aria-label="Ambient sound mixer"
+        aria-expanded={isOpen}
         className={`h-8 px-2 sm:px-2.5 rounded-lg border transition-colors flex items-center gap-1.5 text-xs font-medium ${
           activeCount > 0
             ? "border-white/25 bg-white/[0.1] text-white"

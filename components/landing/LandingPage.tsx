@@ -32,6 +32,25 @@ import WinterChristmasOverlay from "@/components/effects/WinterChristmasOverlay"
 import WinterThemeControl from "@/components/effects/WinterThemeControl";
 import { savePendingReferral, getPendingReferral } from "@/lib/referral-client";
 
+const LANDING_FAQS = [
+  {
+    q: "What is FocusDesk and is it free?",
+    a: "FocusDesk is a free, ad-free Study OS combining a Pomodoro and deep-work timer, Notion-style active recall notes, spaced-repetition flashcards, a study planner, handwritten answer sheet grading, and an AI Study Coach.",
+  },
+  {
+    q: "Can I use FocusDesk without creating an account?",
+    a: "Yes. Guest Mode runs immediately in your browser with local storage for timers, notes, tasks, and plans, and automatically syncs your study sessions if you sign up later.",
+  },
+  {
+    q: "How does the Handwritten Answer Sheet Checker work?",
+    a: "Upload a question paper (PDF, image, or text) and photos or PDFs of handwritten answers on the Answer Grader page. FocusDesk evaluates step-by-step marks, flags strong and weak topics, and generates a printable PDF report.",
+  },
+  {
+    q: "How do AI Credits work?",
+    a: "New accounts receive +50 starter AI Credits and +50 onboarding credits. You automatically earn +25 to +600 more credits by unlocking study hour/streak milestones and +100 credits for each friend who joins with your referral link.",
+  },
+];
+
 export default function LandingPage() {
   const { data: session } = useSession();
   const heroRef = useRef<HTMLDivElement>(null);
@@ -72,19 +91,17 @@ export default function LandingPage() {
   }, []);
 
   useEffect(() => {
-    if (heroRef.current) {
-      gsapFadeIn(heroRef.current, { y: 14, duration: 0.55 });
-    }
+    // Keep hero immediately painted at opacity: 1 for fast LCP; animate cards & steps smoothly
     if (featuresRef.current) {
       const cards = featuresRef.current.querySelectorAll(".landing-feature-card");
       if (cards.length > 0) {
-        gsapStagger(cards, { y: 14, duration: 0.45, stagger: 0.06 });
+        gsapStagger(cards, { y: 12, duration: 0.4, stagger: 0.05 });
       }
     }
     if (stepsRef.current) {
       const items = stepsRef.current.querySelectorAll(".landing-step-card");
       if (items.length > 0) {
-        gsapStagger(items, { y: 12, duration: 0.45, stagger: 0.08 });
+        gsapStagger(items, { y: 10, duration: 0.4, stagger: 0.06 });
       }
     }
   }, []);
@@ -165,6 +182,31 @@ export default function LandingPage() {
 
   return (
     <div className="min-h-screen bg-[#050507] text-white antialiased overflow-x-hidden relative">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:rounded-xl focus:bg-white focus:text-black focus:text-xs focus:font-bold"
+      >
+        Skip to main content
+      </a>
+
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "FAQPage",
+            mainEntity: LANDING_FAQS.map((item) => ({
+              "@type": "Question",
+              name: item.q,
+              acceptedAnswer: {
+                "@type": "Answer",
+                text: item.a,
+              },
+            })),
+          }),
+        }}
+      />
+
       {/* Architectural dot grid & ambient atmospheric glow */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden z-0">
         <div className="absolute inset-0 bg-dot-grid opacity-55 [mask-image:radial-gradient(ellipse_at_top,black_30%,transparent_78%)]" />
@@ -186,7 +228,7 @@ export default function LandingPage() {
             </div>
           </Link>
 
-          <nav className="hidden md:flex items-center gap-1 p-1 rounded-xl bg-white/[0.03] border border-white/[0.06] text-xs font-medium text-neutral-400">
+          <nav aria-label="Primary Navigation" className="hidden md:flex items-center gap-1 p-1 rounded-xl bg-white/[0.03] border border-white/[0.06] text-xs font-medium text-neutral-300">
             <a
               href="#workspace-preview"
               className="px-3 py-1.5 rounded-lg hover:text-white hover:bg-white/[0.06] transition-all"
@@ -253,7 +295,7 @@ export default function LandingPage() {
         </div>
       </header>
 
-      <main className="relative z-10">
+      <main id="main-content" className="relative z-10">
         <WinterChristmasOverlay />
 
         {/* Referral Invite Banner */}
@@ -430,6 +472,7 @@ export default function LandingPage() {
                         }}
                         className="p-2.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-neutral-300 transition-colors"
                         title="Reset preview"
+                        aria-label="Reset timer preview"
                       >
                         <RotateCcw className="w-4 h-4" />
                       </button>
@@ -728,7 +771,7 @@ export default function LandingPage() {
         {/* HOW IT WORKS */}
         <section id="how-it-works" className="max-w-6xl mx-auto px-4 sm:px-6 py-16 sm:py-24 border-t border-white/[0.06]">
           <div className="max-w-xl mb-12">
-            <span className="text-xs font-medium uppercase tracking-widest text-neutral-500">
+            <span className="text-xs font-medium uppercase tracking-widest text-neutral-400">
               Workflow
             </span>
             <h2 className="text-2xl sm:text-3xl font-bold tracking-tight mt-2 text-white">
@@ -758,6 +801,27 @@ export default function LandingPage() {
                 Convert notes into spaced-repetition flashcards automatically and review your weekly consistency score.
               </p>
             </div>
+          </div>
+        </section>
+
+        {/* AEO / GEO FREQUENTLY ASKED QUESTIONS */}
+        <section id="faq" className="max-w-6xl mx-auto px-4 sm:px-6 py-16 border-t border-white/[0.06]">
+          <div className="max-w-xl mb-10">
+            <span className="text-xs font-medium uppercase tracking-widest text-neutral-400">
+              FAQ
+            </span>
+            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight mt-2 text-white">
+              Frequently asked questions
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {LANDING_FAQS.map((item) => (
+              <article key={item.q} className="glass-panel p-5 sm:p-6 rounded-2xl space-y-2">
+                <h3 className="text-sm font-semibold text-white">{item.q}</h3>
+                <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed">{item.a}</p>
+              </article>
+            ))}
           </div>
         </section>
 
@@ -792,7 +856,7 @@ export default function LandingPage() {
 
       {/* Minimal Footer */}
       <footer className="border-t border-white/[0.06] bg-[#050507] relative z-10">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-7 flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-neutral-500">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-7 flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-neutral-400">
           <div className="flex items-center gap-2">
             <BrandLogo className="w-6 h-6 rounded-md" />
             <span className="text-neutral-400">FocusDesk</span>

@@ -83,6 +83,8 @@ export default function WinterThemeControl() {
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
+        aria-label="Seasonal visual effects menu"
+        aria-expanded={isOpen}
         className={`h-8 w-8 rounded-lg border transition-colors flex items-center justify-center shrink-0 ${
           newYearMode && !christmasMode
             ? "border-amber-400/35 bg-amber-400/10 text-amber-300"

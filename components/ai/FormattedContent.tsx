@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import katex from "katex";
+import "katex/dist/katex.min.css";
 import { Copy, Check } from "lucide-react";
 
 interface FormattedContentProps {

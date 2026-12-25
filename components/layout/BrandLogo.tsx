@@ -13,6 +13,9 @@ export default function BrandLogo({
     <img
       src="/favicon.ico"
       alt={alt}
+      width={36}
+      height={36}
+      decoding="async"
       className={`object-contain shrink-0 select-none ${className}`}
     />
   );
