@@ -83,28 +83,28 @@ export default function AppHeader({ setMobileOpen, toggleFullscreen }: HeaderPro
   }
 
   return (
-    <header className="h-16 border-b border-neutral-800 bg-black/40 backdrop-blur-md px-3 sm:px-4 lg:px-6 flex items-center justify-between sticky top-0 z-30">
+    <header className="h-14 border-b border-white/[0.06] bg-black/50 backdrop-blur-xl px-3 sm:px-5 lg:px-7 flex items-center justify-between sticky top-0 z-30">
       {/* Left: Mobile hamburger & Active Timer Status */}
       <div className="flex items-center gap-2 sm:gap-3 min-w-0">
         <button
           onClick={() => setMobileOpen(true)}
-          className="lg:hidden p-2 rounded-lg text-neutral-400 hover:text-white hover:bg-neutral-900 border border-neutral-800 shrink-0"
+          className="lg:hidden h-8 w-8 flex items-center justify-center rounded-lg text-neutral-400 hover:text-white hover:bg-white/[0.06] border border-white/[0.08] shrink-0"
           title="Open Menu"
         >
-          <Menu className="w-5 h-5" />
+          <Menu className="w-4 h-4" />
         </button>
 
         {/* Running status pill */}
         {isRunning && (
-          <div className="flex items-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-1 rounded-full bg-neutral-900/80 border border-neutral-800 text-xs shrink-0 max-w-[160px] sm:max-w-none">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping shrink-0" />
-            <span className="text-neutral-400 font-medium capitalize hidden md:inline">{mode}:</span>
-            <span className="font-mono font-semibold text-white truncate">
+          <div className="flex items-center gap-1.5 sm:gap-2 px-2.5 h-8 rounded-lg bg-white/[0.04] border border-white/[0.08] text-xs shrink-0 max-w-[160px] sm:max-w-none">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+            <span className="text-neutral-400 font-medium capitalize hidden md:inline">{mode}</span>
+            <span className="font-mono font-semibold text-white tabular-nums truncate">
               {formatTime(displaySeconds, true)}
             </span>
             <button
               onClick={isRunning ? pause : resume}
-              className="p-1 hover:text-white text-neutral-400 ml-0.5 sm:ml-1 shrink-0"
+              className="p-0.5 hover:text-white text-neutral-400 shrink-0"
               title={isRunning ? "Pause" : "Resume"}
             >
               {isRunning ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
@@ -114,14 +114,14 @@ export default function AppHeader({ setMobileOpen, toggleFullscreen }: HeaderPro
       </div>
 
       {/* Right controls */}
-      <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
         {/* Music Hub Link (Spotify) */}
         <Link
           href="/music"
-          className={`p-2 sm:px-3 sm:py-1.5 rounded-xl border transition-all flex items-center gap-1.5 text-xs font-semibold shrink-0 ${
+          className={`h-8 px-2.5 rounded-lg border transition-colors flex items-center gap-1.5 text-xs font-medium shrink-0 ${
             currentTrack
-              ? "border-neutral-600 bg-neutral-900 text-white shadow-sm"
-              : "border-neutral-800 bg-neutral-950/60 text-neutral-400 hover:text-white hover:border-neutral-700"
+              ? "border-white/20 bg-white/[0.08] text-white"
+              : "border-white/[0.08] bg-white/[0.03] text-neutral-400 hover:text-white hover:bg-white/[0.07]"
           }`}
           title={currentTrack ? `Now Playing: ${currentTrack.title}` : "Spotify Music Hub"}
         >
@@ -144,45 +144,43 @@ export default function AppHeader({ setMobileOpen, toggleFullscreen }: HeaderPro
           )}
         </Link>
 
-        {/* Winter & Christmas Effects Toggle */}
-        <WinterThemeControl />
-
         {/* Ambient sound widget */}
         <AmbientAudioControl />
+
+        {/* Winter, Christmas & New Year Effects Toggle */}
+        <WinterThemeControl />
 
         {/* AI Credits pill */}
         <Link
           href="/ai"
-          className="flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-xl border border-amber-500/25 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 text-xs font-semibold transition-all shadow-sm shrink-0"
+          className="h-8 flex items-center gap-1.5 px-2.5 rounded-lg border border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.07] text-neutral-300 hover:text-white text-xs font-medium transition-colors shrink-0"
           title={`Available AI Credits: ${aiCredits} (Click to use in AI Coach)`}
         >
-          <Coins className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-          <span className="font-mono font-bold text-white text-xs">{aiCredits}</span>
+          <Coins className="w-3.5 h-3.5 text-amber-400/90 shrink-0" />
+          <span className="font-mono font-semibold text-white tabular-nums">{aiCredits}</span>
         </Link>
 
         {/* Streak icon & count */}
         <Link
           href="/analytics"
-          className="flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border border-neutral-800 bg-neutral-950/60 hover:border-neutral-700 text-neutral-300 text-xs font-semibold transition-all group shadow-sm shrink-0"
+          className="h-8 flex items-center gap-1.5 px-2.5 rounded-lg border border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.07] text-neutral-300 hover:text-white text-xs font-medium transition-colors shrink-0"
           title={`Current Streak: ${currentStreak} days`}
         >
           <Flame
-            className={`w-3.5 h-3.5 sm:w-4 sm:h-4 transition-transform group-hover:scale-110 ${
-              currentStreak > 0
-                ? "text-amber-500 fill-amber-500 animate-pulse"
-                : "text-neutral-600"
+            className={`w-3.5 h-3.5 ${
+              currentStreak > 0 ? "text-amber-400 fill-amber-400/90" : "text-neutral-600"
             }`}
           />
-          <span className="font-mono font-bold text-white text-xs">{currentStreak}d</span>
+          <span className="font-mono font-semibold text-white tabular-nums">{currentStreak}d</span>
         </Link>
 
         {/* Fullscreen button */}
         <button
           onClick={toggleFullscreen}
-          className="p-2 rounded-xl border border-neutral-800 bg-neutral-950/60 text-neutral-400 hover:text-white hover:border-neutral-700 transition-colors shrink-0"
+          className="h-8 w-8 flex items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.03] text-neutral-400 hover:text-white hover:bg-white/[0.07] transition-colors shrink-0"
           title="Fullscreen Mode (F)"
         >
-          <Maximize className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+          <Maximize className="w-3.5 h-3.5" />
         </button>
       </div>
     </header>

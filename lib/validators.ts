@@ -55,6 +55,7 @@ export const themeSchema = z.object({
   digitStyle: z.enum(["normal", "flip"]).default("normal"),
   snowfallEnabled: z.boolean().default(false),
   christmasMode: z.boolean().default(false),
+  newYearMode: z.boolean().default(false),
 });
 
 export const wallpaperSchema = z.object({

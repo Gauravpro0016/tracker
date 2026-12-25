@@ -17,6 +17,7 @@ import {
   Sparkles,
   Snowflake,
   TreePine,
+  Star,
 } from "lucide-react";
 import {
   useThemeStore,
@@ -250,19 +251,27 @@ export default function AppearancePage() {
         </div>
       </div>
 
-      {/* Winter & Christmas Seasonal Effects Card */}
+      {/* Winter, Christmas & New Year Seasonal Effects Card */}
       <div className="p-4 sm:p-6 rounded-3xl bg-neutral-950/75 border border-neutral-800 backdrop-blur-md shadow-xl space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h3 className="text-sm font-bold text-white flex items-center gap-2">
-              <Snowflake className="w-4 h-4 text-sky-400" />
-              <span>Winter Snowfall &amp; Christmas Mode</span>
+              <Sparkles className="w-4 h-4 text-amber-400" />
+              <span>New Year Stars, Snowfall &amp; Christmas Mode</span>
             </h3>
             <p className="text-xs text-neutral-400">
-              Turn falling snow and twinkling Christmas lights On or Off anytime (or toggle from the top bar).
+              Interactive 3D stars, cursor hover trails, snowfall, and holiday lights — toggle anytime.
             </p>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => handleApplyPreset("newyear")}
+              className="px-3 py-2 rounded-xl bg-amber-400/20 hover:bg-amber-400/30 border border-amber-400/40 text-amber-200 text-xs font-semibold flex items-center gap-1.5 transition-colors"
+            >
+              <Star className="w-3.5 h-3.5 text-amber-400" />
+              <span>New Year Theme</span>
+            </button>
             <button
               type="button"
               onClick={() => handleApplyPreset("christmas")}
@@ -273,7 +282,13 @@ export default function AppearancePage() {
             </button>
             <button
               type="button"
-              onClick={() => handleThemeChange({ snowfallEnabled: false, christmasMode: false })}
+              onClick={() =>
+                handleThemeChange({
+                  snowfallEnabled: false,
+                  christmasMode: false,
+                  newYearMode: false,
+                })
+              }
               className="px-3 py-2 rounded-xl bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 text-xs font-semibold text-neutral-300 hover:text-white transition-colors"
             >
               All Off
@@ -281,16 +296,43 @@ export default function AppearancePage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="p-3.5 rounded-2xl bg-neutral-900/60 border border-neutral-800 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-amber-400/15 border border-amber-400/30 flex items-center justify-center text-amber-300 shrink-0">
+                <Star className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-white">New Year Stars &amp; Trails</p>
+                <p className="text-[11px] text-neutral-400 truncate">
+                  3D stars, hover trails &amp; micro-lift UI
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                handleThemeChange({ newYearMode: !theme.newYearMode })
+              }
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors shrink-0 ${
+                theme.newYearMode
+                  ? "bg-amber-400 text-black"
+                  : "bg-neutral-800 text-neutral-400 hover:text-white"
+              }`}
+            >
+              {theme.newYearMode ? "ON" : "OFF"}
+            </button>
+          </div>
+
           <div className="p-3.5 rounded-2xl bg-neutral-900/60 border border-neutral-800 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <div className="w-9 h-9 rounded-xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-400 shrink-0">
                 <Snowflake className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <p className="text-xs font-bold text-white">Snowfall Effect</p>
+                <p className="text-xs font-bold text-white">3D Snowfall Effect</p>
                 <p className="text-[11px] text-neutral-400 truncate">
-                  Gentle drifting snowflakes across workspace
+                  Interactive mouse-reactive 3D snow
                 </p>
               </div>
             </div>
@@ -315,7 +357,7 @@ export default function AppearancePage() {
               <div className="min-w-0">
                 <p className="text-xs font-bold text-white">Christmas Lights &amp; Glow</p>
                 <p className="text-[11px] text-neutral-400 truncate">
-                  Twinkling holiday lights &amp; festive pine glow
+                  Twinkling holiday lights &amp; pine glow
                 </p>
               </div>
             </div>

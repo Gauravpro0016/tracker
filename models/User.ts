@@ -48,6 +48,7 @@ export interface IUser extends Document {
     digitStyle: "normal" | "flip";
     snowfallEnabled?: boolean;
     christmasMode?: boolean;
+    newYearMode?: boolean;
   };
   wallpaper: {
     type: "color" | "gradient" | "preset" | "image" | "video" | "youtube";
@@ -126,6 +127,7 @@ const UserSchema = new Schema<IUser>(
       digitStyle: { type: String, enum: ["normal", "flip"], default: "normal" },
       snowfallEnabled: { type: Boolean, default: false },
       christmasMode: { type: Boolean, default: false },
+      newYearMode: { type: Boolean, default: false },
     },
     wallpaper: {
       type: {

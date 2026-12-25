@@ -18,7 +18,7 @@ import { requestNotificationPermission } from "@/lib/sound";
 import { saveStudySession } from "@/lib/save-session";
 import Link from "next/link";
 import { Sparkles } from "lucide-react";
-import { gsapFadeIn, gsapMagnetic, gsapResetMagnetic } from "@/lib/gsap-animations";
+import { gsapFadeIn } from "@/lib/gsap-animations";
 
 export default function TimerPage() {
   const { data: session } = useSession();
@@ -175,15 +175,11 @@ export default function TimerPage() {
       {/* Quick AI Study Coach Floating Button */}
       <Link
         href="/ai"
-        onMouseMove={(e) => gsapMagnetic(e, 0.25)}
-        onMouseLeave={gsapResetMagnetic}
-        className="fixed bottom-14 sm:bottom-6 right-3 sm:right-6 z-30 flex items-center gap-1.5 sm:gap-2 px-3 py-2 sm:px-4 sm:py-2.5 rounded-full bg-neutral-900/95 hover:bg-neutral-850 text-white border border-neutral-700/80 shadow-2xl backdrop-blur-md text-xs font-medium hover:border-violet-500/50 hover:text-violet-200 transition-all group"
+        className="fixed bottom-14 sm:bottom-5 right-3 sm:right-6 z-30 flex items-center gap-2 px-3.5 py-2 rounded-full bg-neutral-950/90 hover:bg-neutral-900 text-neutral-200 hover:text-white border border-white/[0.1] shadow-xl backdrop-blur-xl text-xs font-medium transition-colors"
         title="Open AI Study Coach & Problem Solver"
       >
-        <span className="p-1 rounded-full bg-violet-600/20 text-violet-400 border border-violet-500/30 group-hover:rotate-12 transition-transform">
-          <Sparkles className="w-3.5 h-3.5" />
-        </span>
-        <span className="font-semibold text-xs">AI Coach</span>
+        <Sparkles className="w-3.5 h-3.5 text-neutral-400" />
+        <span>AI Coach</span>
       </Link>
     </div>
   );

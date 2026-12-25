@@ -115,4 +115,9 @@ body {
   animation: festiveTwinkle 2.4s ease-in-out infinite;
 }
 
+::selection {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+
 

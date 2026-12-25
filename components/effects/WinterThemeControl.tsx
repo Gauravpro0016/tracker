@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { useSession } from "next-auth/react";
-import { Snowflake, Sparkles, TreePine, Power } from "lucide-react";
+import { Snowflake, Sparkles, TreePine, Power, Star } from "lucide-react";
 import { useThemeStore } from "@/store/themeStore";
 import { toast } from "sonner";
 
@@ -13,7 +13,8 @@ export default function WinterThemeControl() {
 
   const snowfallEnabled = Boolean(theme.snowfallEnabled);
   const christmasMode = Boolean(theme.christmasMode);
-  const anyActive = snowfallEnabled || christmasMode;
+  const newYearMode = Boolean(theme.newYearMode);
+  const anyActive = snowfallEnabled || christmasMode || newYearMode;
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -39,11 +40,20 @@ export default function WinterThemeControl() {
     }
   };
 
+  const toggleNewYear = () => {
+    const next = !newYearMode;
+    setTheme({ newYearMode: next });
+    syncThemeToServer(useThemeStore.getState().theme);
+    toast.success(
+      next ? "New Year Stars & Hover Trails turned ON" : "New Year Stars & Hover Trails turned OFF"
+    );
+  };
+
   const toggleSnowfall = () => {
     const next = !snowfallEnabled;
     setTheme({ snowfallEnabled: next });
     syncThemeToServer(useThemeStore.getState().theme);
-    toast.success(next ? "Snowfall effect turned ON" : "Snowfall effect turned OFF");
+    toast.success(next ? "3D Snowfall turned ON" : "3D Snowfall turned OFF");
   };
 
   const toggleChristmas = () => {
@@ -53,11 +63,13 @@ export default function WinterThemeControl() {
     toast.success(next ? "Christmas lights turned ON" : "Christmas lights turned OFF");
   };
 
-  const handleQuickPreset = (presetKey: "christmas" | "winter" | "black-white") => {
+  const handleQuickPreset = (presetKey: "newyear" | "christmas" | "winter" | "black-white") => {
     applyPreset(presetKey);
     if (presetKey === "black-white") {
-      setTheme({ snowfallEnabled: false, christmasMode: false });
-      toast.success("Seasonal effects turned OFF");
+      setTheme({ snowfallEnabled: false, christmasMode: false, newYearMode: false });
+      toast.success("All seasonal effects turned OFF");
+    } else if (presetKey === "newyear") {
+      toast.success("New Year Stars & Gold theme enabled!");
     } else if (presetKey === "christmas") {
       toast.success("Christmas theme & snowfall enabled!");
     } else {
@@ -71,27 +83,33 @@ export default function WinterThemeControl() {
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className={`p-2 rounded-xl border transition-all flex items-center gap-1.5 shrink-0 ${
-          christmasMode
-            ? "border-rose-500/40 bg-rose-500/15 text-rose-300 shadow-[0_0_12px_rgba(244,63,94,0.2)]"
+        className={`h-8 w-8 rounded-lg border transition-colors flex items-center justify-center shrink-0 ${
+          newYearMode && !christmasMode
+            ? "border-amber-400/35 bg-amber-400/10 text-amber-300"
+            : christmasMode
+            ? "border-rose-500/35 bg-rose-500/10 text-rose-300"
             : snowfallEnabled
-            ? "border-sky-500/40 bg-sky-500/15 text-sky-300 shadow-[0_0_12px_rgba(56,189,248,0.2)]"
-            : "border-neutral-800 bg-neutral-950/60 text-neutral-400 hover:text-white hover:border-neutral-700"
+            ? "border-sky-500/35 bg-sky-500/10 text-sky-300"
+            : "border-white/[0.08] bg-white/[0.03] text-neutral-400 hover:text-white hover:bg-white/[0.07]"
         }`}
-        title="Winter Snowfall & Christmas Theme (On / Off)"
+        title="New Year Stars, Snowfall & Christmas Theme (On / Off)"
       >
-        <Snowflake
-          className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${snowfallEnabled ? "animate-spin" : ""}`}
-          style={snowfallEnabled ? { animationDuration: "8s" } : undefined}
-        />
+        {newYearMode && !snowfallEnabled ? (
+          <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+        ) : (
+          <Snowflake
+            className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${snowfallEnabled ? "animate-spin" : ""}`}
+            style={snowfallEnabled ? { animationDuration: "8s" } : undefined}
+          />
+        )}
       </button>
 
       {isOpen && (
         <div className="fixed sm:absolute right-3 sm:right-0 top-16 sm:top-12 w-72 p-4 rounded-2xl bg-[#0a0a0a]/95 backdrop-blur-xl border border-neutral-800 shadow-2xl z-50 animate-fade-in text-white space-y-3">
           <div className="flex items-center justify-between border-b border-neutral-800 pb-2.5">
             <span className="text-xs font-semibold tracking-wide text-neutral-200 flex items-center gap-1.5">
-              <Snowflake className="w-3.5 h-3.5 text-sky-400" />
-              Winter &amp; Christmas
+              <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+              New Year &amp; Winter
             </span>
             <span
               className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
@@ -108,12 +126,32 @@ export default function WinterThemeControl() {
           <div className="space-y-2">
             <button
               type="button"
+              onClick={toggleNewYear}
+              className="w-full flex items-center justify-between p-2.5 rounded-xl bg-neutral-900/70 hover:bg-neutral-900 border border-neutral-800 text-xs transition-colors"
+            >
+              <span className="flex items-center gap-2 text-neutral-200 font-medium">
+                <Star className="w-3.5 h-3.5 text-amber-400" />
+                New Year Stars &amp; Trails
+              </span>
+              <span
+                className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
+                  newYearMode
+                    ? "bg-amber-400 text-black"
+                    : "bg-neutral-800 text-neutral-400"
+                }`}
+              >
+                {newYearMode ? "ON" : "OFF"}
+              </span>
+            </button>
+
+            <button
+              type="button"
               onClick={toggleSnowfall}
               className="w-full flex items-center justify-between p-2.5 rounded-xl bg-neutral-900/70 hover:bg-neutral-900 border border-neutral-800 text-xs transition-colors"
             >
               <span className="flex items-center gap-2 text-neutral-200 font-medium">
                 <Snowflake className="w-3.5 h-3.5 text-sky-400" />
-                Snowfall Effect
+                3D Snowfall Effect
               </span>
               <span
                 className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
@@ -152,30 +190,42 @@ export default function WinterThemeControl() {
             <p className="text-[10px] uppercase tracking-wider text-neutral-500 font-semibold">
               Quick Theme
             </p>
-            <div className="grid grid-cols-2 gap-1.5">
+            <div className="grid grid-cols-3 gap-1.5">
+              <button
+                type="button"
+                onClick={() => handleQuickPreset("newyear")}
+                className={`py-2 px-2 rounded-xl border text-[11px] font-semibold flex items-center justify-center gap-1 transition-all ${
+                  theme.preset === "newyear"
+                    ? "bg-amber-400/20 border-amber-400/50 text-amber-200"
+                    : "bg-neutral-900 border-neutral-800 text-neutral-300 hover:text-white"
+                }`}
+              >
+                <Star className="w-3 h-3 text-amber-400 shrink-0" />
+                New Year
+              </button>
               <button
                 type="button"
                 onClick={() => handleQuickPreset("christmas")}
-                className={`py-2 px-2.5 rounded-xl border text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-all ${
+                className={`py-2 px-2 rounded-xl border text-[11px] font-semibold flex items-center justify-center gap-1 transition-all ${
                   theme.preset === "christmas"
                     ? "bg-rose-500/20 border-rose-500/50 text-rose-200"
                     : "bg-neutral-900 border-neutral-800 text-neutral-300 hover:text-white"
                 }`}
               >
-                <TreePine className="w-3.5 h-3.5 text-emerald-400" />
-                Christmas
+                <TreePine className="w-3 h-3 text-emerald-400 shrink-0" />
+                Xmas
               </button>
               <button
                 type="button"
                 onClick={() => handleQuickPreset("winter")}
-                className={`py-2 px-2.5 rounded-xl border text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-all ${
+                className={`py-2 px-2 rounded-xl border text-[11px] font-semibold flex items-center justify-center gap-1 transition-all ${
                   theme.preset === "winter"
                     ? "bg-sky-500/20 border-sky-500/50 text-sky-200"
                     : "bg-neutral-900 border-neutral-800 text-neutral-300 hover:text-white"
                 }`}
               >
-                <Snowflake className="w-3.5 h-3.5 text-sky-400" />
-                Winter Frost
+                <Snowflake className="w-3 h-3 text-sky-400 shrink-0" />
+                Winter
               </button>
             </div>
             {anyActive && (
@@ -185,7 +235,7 @@ export default function WinterThemeControl() {
                 className="w-full py-1.5 px-2.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 text-[11px] text-neutral-400 hover:text-white flex items-center justify-center gap-1.5 transition-colors"
               >
                 <Power className="w-3 h-3" />
-                Turn Off &amp; Restore Minimal
+                Turn Off All Effects
               </button>
             )}
           </div>

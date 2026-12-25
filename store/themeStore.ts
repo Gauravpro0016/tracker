@@ -16,6 +16,7 @@ export interface ThemeConfig {
   digitStyle: "normal" | "flip";
   snowfallEnabled?: boolean;
   christmasMode?: boolean;
+  newYearMode?: boolean;
 }
 
 export interface WallpaperConfig {
@@ -107,6 +108,21 @@ export const PRESET_THEMES: Record<string, Partial<ThemeConfig>> = {
     borderRadius: 14,
     snowfallEnabled: true,
     christmasMode: true,
+    newYearMode: true,
+  },
+  newyear: {
+    preset: "newyear",
+    backgroundColor: "#04060e",
+    textColor: "#fefce8",
+    accentColor: "#facc15",
+    borderColor: "#332914",
+    cardColor: "#090c18",
+    fontChoice: "Inter",
+    timerFontSize: "7rem",
+    borderRadius: 14,
+    snowfallEnabled: false,
+    christmasMode: false,
+    newYearMode: true,
   },
 };
 
@@ -223,6 +239,7 @@ const DEFAULT_THEME: ThemeConfig = {
   digitStyle: "normal",
   snowfallEnabled: false,
   christmasMode: false,
+  newYearMode: false,
 };
 
 const DEFAULT_WALLPAPER: WallpaperConfig = {
@@ -330,6 +347,7 @@ export const useThemeStore = create<ThemeState>()(
         root.style.setProperty("--card", theme.cardColor);
         root.style.setProperty("--radius", `${theme.borderRadius}px`);
         root.style.setProperty("--timer-font-size", theme.timerFontSize);
+        root.dataset.newyear = theme.newYearMode === true ? "true" : "false";
       },
     }),
     {

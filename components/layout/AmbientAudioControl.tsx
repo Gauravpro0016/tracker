@@ -39,24 +39,24 @@ export default function AmbientAudioControl() {
     <div className="relative" id="ambient-control-container">
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className={`p-2 rounded-lg border transition-all flex items-center gap-1.5 text-xs font-medium ${
+        className={`h-8 px-2.5 rounded-lg border transition-colors flex items-center gap-1.5 text-xs font-medium ${
           currentType !== "none"
-            ? "border-neutral-500 bg-neutral-900/80 text-white shadow-sm"
-            : "border-neutral-800 bg-neutral-950/60 text-neutral-400 hover:text-white hover:border-neutral-700"
+            ? "border-white/20 bg-white/[0.08] text-white"
+            : "border-white/[0.08] bg-white/[0.03] text-neutral-400 hover:text-white hover:bg-white/[0.07]"
         }`}
         title="Ambient Sound"
       >
         {currentType === "rain" ? (
-          <CloudRain className="w-4 h-4 text-sky-400 animate-pulse" />
+          <CloudRain className="w-3.5 h-3.5 text-sky-400" />
         ) : currentType === "whitenoise" ? (
-          <Wind className="w-4 h-4 text-emerald-400 animate-pulse" />
+          <Wind className="w-3.5 h-3.5 text-emerald-400" />
         ) : currentType === "lofi" ? (
-          <Music className="w-4 h-4 text-purple-400 animate-pulse" />
+          <Music className="w-3.5 h-3.5 text-purple-400" />
         ) : (
-          <Volume2 className="w-4 h-4" />
+          <Volume2 className="w-3.5 h-3.5" />
         )}
         <span className="hidden sm:inline capitalize">
-          {currentType === "none" ? "Ambient" : currentType}
+          {currentType === "none" ? "Sound" : currentType}
         </span>
       </button>
 

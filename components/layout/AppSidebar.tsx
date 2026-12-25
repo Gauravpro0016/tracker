@@ -126,7 +126,7 @@ function AppSidebar({ mobileOpen, setMobileOpen }: SidebarProps) {
 
       {/* Sidebar Container */}
       <aside
-        className={`fixed top-0 bottom-0 left-0 z-40 bg-[#050505]/95 backdrop-blur-xl border-r border-neutral-800/80 transition-all duration-300 flex flex-col justify-between shadow-2xl ${
+        className={`fixed top-0 bottom-0 left-0 z-40 bg-[#050507]/95 backdrop-blur-xl border-r border-white/[0.06] transition-all duration-300 flex flex-col justify-between ${
           collapsed ? "lg:w-20 w-64 max-w-[85vw]" : "w-64 max-w-[85vw]"
         } ${
           mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
@@ -135,7 +135,7 @@ function AppSidebar({ mobileOpen, setMobileOpen }: SidebarProps) {
         {/* Top: Logo & Grouped Navigation */}
         <div className="flex-1 flex flex-col min-h-0">
           <div
-            className={`h-16 flex items-center border-b border-neutral-800/70 shrink-0 ${
+            className={`h-14 flex items-center border-b border-white/[0.06] shrink-0 ${
               isCompact ? "justify-center px-2" : "justify-between px-4"
             }`}
           >
