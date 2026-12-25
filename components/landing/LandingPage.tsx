@@ -35,19 +35,60 @@ import { savePendingReferral, getPendingReferral } from "@/lib/referral-client";
 const LANDING_FAQS = [
   {
     q: "What is FocusDesk and is it free?",
-    a: "FocusDesk is a free, ad-free Study OS combining a Pomodoro and deep-work timer, Notion-style active recall notes, spaced-repetition flashcards, a study planner, handwritten answer sheet grading, and an AI Study Coach.",
+    a: "FocusDesk is a 100% free, ad-free Study OS that unifies a 25/5 Pomodoro and deep-work timer, Notion-style active recall notes, SM-2 spaced-repetition flashcards, a time-blocked study planner, handwritten answer sheet PDF grading, and an AI Study Coach. Every account starts with +50 AI Credits and zero ads.",
   },
   {
     q: "Can I use FocusDesk without creating an account?",
-    a: "Yes. Guest Mode runs immediately in your browser with local storage for timers, notes, tasks, and plans, and automatically syncs your study sessions if you sign up later.",
+    a: "Yes. Instant Guest Mode works directly in your browser with local persistence for timers, notes, tasks, habits, and weekly plans. If you create a free account later, your recorded guest sessions automatically sync to the cloud.",
   },
   {
     q: "How does the Handwritten Answer Sheet Checker work?",
-    a: "Upload a question paper (PDF, image, or text) and photos or PDFs of handwritten answers on the Answer Grader page. FocusDesk evaluates step-by-step marks, flags strong and weak topics, and generates a printable PDF report.",
+    a: "Upload a question paper (PDF, image, or pasted text) alongside up to 8 photos or PDFs of handwritten student answers on the Answer Grader page. Choose lenient, standard, or strict marking to receive question-by-question marks, transcribed handwriting, strong topics (75%+ mastery) vs. weak topics, and a printable PDF evaluation report.",
   },
   {
-    q: "How do AI Credits work?",
-    a: "New accounts receive +50 starter AI Credits and +50 onboarding credits. You automatically earn +25 to +600 more credits by unlocking study hour/streak milestones and +100 credits for each friend who joins with your referral link.",
+    q: "How do AI Credits work and how do students earn more?",
+    a: "Every new account receives +50 starter AI Credits plus +50 onboarding credits upon setup. Students unlock +25 to +600 extra credits automatically by reaching Bronze through Diamond milestones (1 hour to 1,000 hours studied) and earn +100 credits for each classmate invited via referral link.",
+  },
+  {
+    q: "How does FocusDesk combine Notion-style notes with spaced repetition?",
+    a: "In Study Notes, typing slash commands such as /toggle, /todo, or /code builds structured Cornell or lecture notes. Any collapsible Q&A toggle block can be converted into spaced-repetition flashcards in 1 click, scheduled by the SM-2 algorithm across Again, Hard, Good, and Easy recall intervals.",
+  },
+  {
+    q: "What analytics and weekly reports are included?",
+    a: "FocusDesk tracks a 365-day consistency heatmap, daily and hourly productivity charts, subject time breakdowns, and a 0–100 weekly consistency grade (D through S) with optional CSV export and printable or emailed weekly study reports.",
+  },
+];
+
+const WORKSPACE_COMPARISON = [
+  {
+    module: "Focus Timer",
+    method: "Pomodoro (25/5 & 50/10), Stopwatch, Countdown, 20-20-20 Eye Care",
+    access: "Free unlimited (Guest & Cloud)",
+  },
+  {
+    module: "Study Notes & Flashcards",
+    method: "Slash-command Q&A toggles + SuperMemo SM-2 spaced repetition",
+    access: "Free unlimited + Markdown export",
+  },
+  {
+    module: "Study Planner",
+    method: "Weekly calendar grid, Kanban board, exam countdowns, .ics export",
+    access: "Free unlimited + 1-click timer launch",
+  },
+  {
+    module: "Answer Sheet Checker",
+    method: "Handwritten PDF/photo OCR grading & strong/weak topic breakdown",
+    access: "8 earned AI Credits per evaluation",
+  },
+  {
+    module: "AI Study Coach & Quizzes",
+    method: "Voice dictation, photo math solver (KaTeX), 5-question adaptive quizzes",
+    access: "2–5 earned AI Credits (+50 starter free)",
+  },
+  {
+    module: "Weekly Report & Analytics",
+    method: "365-day heatmap, 0–100 consistency grade (S–D), CSV & email summary",
+    access: "Free unlimited reports & CSV export",
   },
 ];
 
@@ -55,7 +96,7 @@ export default function LandingPage() {
   const { data: session } = useSession();
   const heroRef = useRef<HTMLDivElement>(null);
   const featuresRef = useRef<HTMLDivElement>(null);
-  const stepsRef = useRef<HTMLDivElement>(null);
+  const stepsRef = useRef<HTMLOListElement>(null);
 
   const [previewTab, setPreviewTab] = useState<"timer" | "notes" | "planner">("timer");
 
@@ -207,6 +248,48 @@ export default function LandingPage() {
         }}
       />
 
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "HowTo",
+            name: "How to Plan, Focus, and Retain Material with FocusDesk",
+            description:
+              "A 3-step evidence-based study workflow combining time-blocking, Pomodoro focus sessions, active-recall notes, and SM-2 spaced repetition.",
+            totalTime: "PT25M",
+            tool: [
+              { "@type": "HowToTool", name: "FocusDesk Study Planner" },
+              { "@type": "HowToTool", name: "FocusDesk Pomodoro Timer" },
+              { "@type": "HowToTool", name: "FocusDesk Study Notes & SM-2 Flashcards" },
+            ],
+            step: [
+              {
+                "@type": "HowToStep",
+                position: 1,
+                name: "Plan study blocks and exam countdowns",
+                text: "Schedule daily 25-minute or 50-minute focus blocks in the Study Planner, set exam target dates, and export blocks to your calendar via .ics.",
+                url: "https://focusdesk.app/planner",
+              },
+              {
+                "@type": "HowToStep",
+                position: 2,
+                name: "Run a distraction-free Pomodoro focus session and capture toggle notes",
+                text: "Launch the Focus Timer in 1 click, enable Strict Focus tab guard and 20-20-20 eye care, and capture Q&A toggle notes or ask the AI Study Coach.",
+                url: "https://focusdesk.app/timer",
+              },
+              {
+                "@type": "HowToStep",
+                position: 3,
+                name: "Review SM-2 flashcards and measure weekly consistency",
+                text: "Convert toggle notes or weak answer-sheet topics into spaced-repetition flashcards and review your 0–100 weekly consistency grade.",
+                url: "https://focusdesk.app/notes",
+              },
+            ],
+          }),
+        }}
+      />
+
       {/* Architectural dot grid & ambient atmospheric glow */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden z-0">
         <div className="absolute inset-0 bg-dot-grid opacity-55 [mask-image:radial-gradient(ellipse_at_top,black_30%,transparent_78%)]" />
@@ -340,8 +423,8 @@ export default function LandingPage() {
                 </span>
               </h1>
 
-              <p className="text-sm sm:text-base text-neutral-400 max-w-xl mx-auto lg:mx-0 leading-relaxed">
-                Combine an aesthetic Pomodoro &amp; Deep Work timer, Notion-style active recall notes, time-blocked study planning, and an AI coach powered by credits you earn.
+              <p className="text-sm sm:text-base text-neutral-300 max-w-xl mx-auto lg:mx-0 leading-relaxed">
+                FocusDesk is a free, ad-free Study OS that unifies a 25/5 Pomodoro &amp; deep-work timer, Notion-style active recall notes, SM-2 spaced-repetition flashcards, a time-blocked study planner, handwritten answer sheet PDF grading, and an AI Study Coach in one workspace. Start immediately in offline Guest Mode or create a free account to claim +50 starter AI Credits and cross-device cloud sync.
               </p>
 
               <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3 pt-1">
@@ -779,27 +862,125 @@ export default function LandingPage() {
             </h2>
           </div>
 
-          <div ref={stepsRef} className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="landing-step-card glass-panel p-6 rounded-2xl space-y-2.5">
+          <ol ref={stepsRef} className="grid grid-cols-1 md:grid-cols-3 gap-4 list-none p-0 m-0">
+            <li className="landing-step-card glass-panel p-6 rounded-2xl space-y-2.5">
               <span className="text-xs font-mono text-cyan-400">01</span>
               <h3 className="text-sm font-semibold text-white">Plan blocks &amp; exams</h3>
-              <p className="text-xs text-neutral-400 leading-relaxed">
-                Map out your week on the Study Planner, set exam countdowns, and export to your calendar in one click.
+              <p className="text-xs text-neutral-300 leading-relaxed">
+                Map out your 7-day schedule on the Study Planner, set exam countdowns, assign high/medium/low priorities, and export blocks to any calendar via <code>.ics</code> in one click.
               </p>
-            </div>
-            <div className="landing-step-card glass-panel p-6 rounded-2xl space-y-2.5">
+            </li>
+            <li className="landing-step-card glass-panel p-6 rounded-2xl space-y-2.5">
               <span className="text-xs font-mono text-violet-400">02</span>
               <h3 className="text-sm font-semibold text-white">Focus &amp; take toggle notes</h3>
-              <p className="text-xs text-neutral-400 leading-relaxed">
-                Launch Focus Timer directly from any task, capture Notion-style notes with Q&amp;A toggles, and consult AI Coach.
+              <p className="text-xs text-neutral-300 leading-relaxed">
+                Launch 25/5 or 50/10 Focus Timer cycles directly from any task, enable 20-20-20 eye-care alerts, write Notion-style Q&amp;A toggles, and consult the AI Coach via voice or photo.
               </p>
-            </div>
-            <div className="landing-step-card glass-panel p-6 rounded-2xl space-y-2.5">
+            </li>
+            <li className="landing-step-card glass-panel p-6 rounded-2xl space-y-2.5">
               <span className="text-xs font-mono text-emerald-400">03</span>
               <h3 className="text-sm font-semibold text-white">Review flashcards &amp; reports</h3>
-              <p className="text-xs text-neutral-400 leading-relaxed">
-                Convert notes into spaced-repetition flashcards automatically and review your weekly consistency score.
+              <p className="text-xs text-neutral-300 leading-relaxed">
+                Convert notes and weak exam topics into SM-2 spaced-repetition flashcards automatically and review your 0–100 weekly consistency grade (S through D) every week.
               </p>
+            </li>
+          </ol>
+        </section>
+
+        {/* RESEARCH-BACKED LEARNING SCIENCE & COMPARISON TABLE */}
+        <section id="science" className="max-w-6xl mx-auto px-4 sm:px-6 py-16 border-t border-white/[0.06] space-y-10">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            <div className="lg:col-span-6 space-y-4">
+              <span className="text-xs font-medium uppercase tracking-widest text-cyan-400">
+                Research &amp; Evidence
+              </span>
+              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
+                Why active recall and spaced intervals outperform cramming
+              </h2>
+              <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed">
+                Cognitive psychology research consistently finds that passive re-reading produces shallow familiarity rather than durable exam mastery. A landmark review in{" "}
+                <a
+                  href="https://doi.org/10.1177/1529100612453266"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-cyan-300 underline underline-offset-4 hover:text-cyan-200"
+                >
+                  Psychological Science in the Public Interest (Dunlosky et al., 2013)
+                </a>{" "}
+                evaluated 10 widespread study habits and ranked practice testing and distributed practice as the only two strategies with high utility across subjects.
+              </p>
+              <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed">
+                Similarly, controlled memory experiments in{" "}
+                <a
+                  href="https://doi.org/10.1111/j.1467-9280.2006.01693.x"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-cyan-300 underline underline-offset-4 hover:text-cyan-200"
+                >
+                  Roediger &amp; Karpicke (2006)
+                </a>{" "}
+                showed that retrieval testing strengthens 1-week delayed recall substantially better than repeated reading. FocusDesk operationalizes these findings directly inside your daily workflow:
+              </p>
+              <ul className="space-y-2.5 text-xs sm:text-sm text-neutral-300 list-disc pl-5">
+                <li>
+                  <strong className="text-white">SM-2 Spaced Repetition:</strong> Schedules flashcard intervals dynamically using the{" "}
+                  <a
+                    href="https://www.supermemo.com/en/blog/application-of-a-computer-to-improve-the-results-obtained-in-working-with-the-supermemo-method"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-violet-300 underline underline-offset-4 hover:text-violet-200"
+                  >
+                    SuperMemo SM-2 algorithm
+                  </a>{" "}
+                  across 4 recall ratings (Again, Hard, Good, Easy) starting at an ease factor of 2.5.
+                </li>
+                <li>
+                  <strong className="text-white">Structured Timeboxing:</strong> Built-in 25-minute and 50-minute{" "}
+                  <a
+                    href="https://en.wikipedia.org/wiki/Pomodoro_Technique"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-violet-300 underline underline-offset-4 hover:text-violet-200"
+                  >
+                    Pomodoro intervals
+                  </a>{" "}
+                  pair focused effort with 5–15 minute restorative breaks to prevent mental fatigue.
+                </li>
+                <li>
+                  <strong className="text-white">Targeted Gap Closure:</strong> The Answer Sheet Grader separates strong topics (75%+ mastery) from weak topics (&lt;75%) so revision targets exact errors instead of whole chapters.
+                </li>
+                <li>
+                  <strong className="text-white">Zero-Ad Distraction Shield:</strong> Guest Mode persists data locally with 0 banner ads, 0 paywalled timers, and optional Strict Focus tab-switch integrity tracking.
+                </li>
+              </ul>
+            </div>
+
+            <div className="lg:col-span-6 glass-panel rounded-2xl p-5 sm:p-6 overflow-x-auto">
+              <h3 className="text-sm font-bold text-white mb-4">
+                FocusDesk Module &amp; Credit Comparison
+              </h3>
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-white/[0.1] text-neutral-400">
+                    <th className="py-2.5 pr-3 font-semibold">Module</th>
+                    <th className="py-2.5 pr-3 font-semibold">Method &amp; Key Metrics</th>
+                    <th className="py-2.5 font-semibold">Access</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/[0.06] text-neutral-300">
+                  {WORKSPACE_COMPARISON.map((row) => (
+                    <tr key={row.module}>
+                      <td className="py-3 pr-3 font-semibold text-white whitespace-nowrap">
+                        {row.module}
+                      </td>
+                      <td className="py-3 pr-3 text-neutral-300">{row.method}</td>
+                      <td className="py-3 font-mono text-[11px] text-emerald-300">
+                        {row.access}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           </div>
         </section>

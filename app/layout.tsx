@@ -18,12 +18,11 @@ export const metadata: Metadata = {
   applicationName: "FocusDesk",
   category: "education",
   title: {
-    default:
-      "FocusDesk — Focus Better, Achieve Better | Study Tracker & AI Coach",
-    template: "%s | FocusDesk — Focus Better, Achieve Better",
+    default: "FocusDesk — Study Tracker, Pomodoro Timer & AI Coach",
+    template: "%s | FocusDesk",
   },
   description:
-    "Focus Better, Achieve Better. Free aesthetic study tracker, Pomodoro timer, Notion-style notes & flashcards, handwritten answer sheet PDF grader, weekly study reports, and AI Study Coach.",
+    "Free aesthetic study tracker with Pomodoro timer, active-recall notes, SM-2 flashcards, PDF grading, and AI Coach. Focus Better, Achieve Better.",
   keywords: [
     "study tracker",
     "aesthetic study tracker",
@@ -71,9 +70,11 @@ export const metadata: Metadata = {
   },
   verification: {
     google: "taPuhwoWJwrsm9V2Wg80muNi5FrpxHG2-poPn7Bhy_g",
-    ...(process.env.BING_SITE_AUTH
-      ? { other: { "msvalidate.01": process.env.BING_SITE_AUTH.trim() } }
-      : {}),
+    other: {
+      "msvalidate.01": (
+        process.env.BING_SITE_AUTH || "C18BD0D5E4A08DEE24FA9626E29D0358"
+      ).trim(),
+    },
   },
   icons: {
     icon: "/favicon.ico",
@@ -160,6 +161,8 @@ export default function RootLayout({
     >
       <head>
         <link rel="alternate" type="text/plain" href="/llms.txt" title="LLM Context" />
+        <link rel="alternate" type="text/plain" href="/llms-full.txt" title="Full LLM Context" />
+        <link rel="alternate" type="text/plain" href="/llms-small.txt" title="Compact LLM Context" />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{

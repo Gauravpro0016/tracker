@@ -1,0 +1,9 @@
+# FocusDesk (Compact)
+FocusDesk ("Focus Better, Achieve Better") is a free, ad-free Study OS for students.
+- Timer (/timer): Pomodoro (25/5, 50/10), countdown, stopwatch, focus tree, tab guard.
+- Notes (/notes): Slash-command blocks, Q&A toggles, SM-2 spaced-repetition flashcards.
+- Planner (/planner): Weekly time-blocks, Kanban board, exam countdowns, .ics export.
+- Answer Grader (/grader): Handwritten answer sheet & question paper PDF/photo grading with strong/weak topics.
+- AI Coach (/ai): Voice dictation, image math solver (KaTeX), quizzes, exam schedules (+50 starter AI Credits, earn more via milestones & +100 referrals).
+- Analytics & Reports (/analytics, /report): 365-day heatmap, CSV export, weekly consistency score (0-100, Grade S-D).
+- Guest Mode works instantly offline; free account adds cloud sync.

@@ -1,0 +1,20 @@
+# FocusDesk AI Agent & Crawler Policy
+User-Agent: *
+Allow: /
+Allow: /llms.txt
+Allow: /llms-full.txt
+Allow: /llms-small.txt
+Allow: /sitemap.xml
+Disallow: /api/
+Disallow: /profile
+Disallow: /login
+Disallow: /register
+Disallow: /forgot-password
+Disallow: /reset-password
+
+# Canonical Machine-Readable Context
+LLMs-Txt: /llms.txt
+LLMs-Full-Txt: /llms-full.txt
+LLMs-Small-Txt: /llms-small.txt
+Sitemap: /sitemap.xml
+Contact: /contact

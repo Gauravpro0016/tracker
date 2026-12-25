@@ -11,11 +11,19 @@ export default function robots(): MetadataRoute.Robots {
     "/reset-password",
   ];
 
+  const publicAllows = [
+    "/",
+    "/llms.txt",
+    "/llms-full.txt",
+    "/llms-small.txt",
+    "/.well-known/ai.txt",
+  ];
+
   return {
     rules: [
       {
         userAgent: "*",
-        allow: ["/", "/llms.txt"],
+        allow: publicAllows,
         disallow: privateRoutes,
       },
       {
@@ -28,7 +36,7 @@ export default function robots(): MetadataRoute.Robots {
           "PerplexityBot",
           "ClaudeBot",
         ],
-        allow: ["/", "/llms.txt"],
+        allow: publicAllows,
         disallow: privateRoutes,
       },
     ],

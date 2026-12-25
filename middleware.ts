@@ -126,6 +126,6 @@ export function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|manifest.webmanifest|llms.txt|BingSiteAuth\\.xml|opengraph-image|twitter-image).*)",
+    "/((?!_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|manifest.webmanifest|llms.txt|llms-full.txt|llms-small.txt|\\.well-known|BingSiteAuth\\.xml|opengraph-image|twitter-image).*)",
   ],
 };

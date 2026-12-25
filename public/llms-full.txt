@@ -1,0 +1,45 @@
+# FocusDesk — Complete Product & Learning OS Reference
+
+> **Focus Better, Achieve Better.** FocusDesk is a free, ad-free minimalist Study OS built for students, researchers, and deep workers. It combines time tracking, Notion-style active recall notes, SM-2 spaced-repetition flashcards, a time-blocked study planner, handwritten answer sheet PDF grading, and an AI Study Coach powered by earned AI Credits.
+
+## 1. Key Facts & Product Metrics
+- **Canonical URL:** https://focusdesk.app (and Vercel deployment mirror)
+- **Pricing Model:** 100% Free core workspace with instant offline Guest Mode; optional free cloud account with earned AI Credits (no ads, no paywalls blocking timer/notes/planner).
+- **Starter & Earned Credit System:**
+  - `+50` AI Credits automatically awarded at sign-up.
+  - `+50` AI Credits upon completing the onboarding setup wizard.
+  - `+25` to `+600` AI Credits unlocked across Bronze, Silver, Gold, Platinum, and Diamond study hour/streak milestones (`1h` to `1,000h`).
+  - `+100` AI Credits each for both referrer and referred classmate upon partner sign-up.
+- **Core Credit Costs:** Text coach (`2` credits), Image/Voice coach (`5` credits), Weekly AI breakdown (`3` credits), AI Quiz (`4` credits), Exam Study Plan (`5` credits), AI Analytics (`4` credits), Handwritten Answer Sheet PDF Grader (`8` credits).
+
+## 2. Core Workspace Modules & Routes
+1. **Focus Timer (`/timer`)**
+   - Supports **Pomodoro** (`25m` focus / `5m` short break / `15m` long break default, customizable up to `180m`), **Countdown** (`15m`, `25m`, `45m`, `1h`, `2h`, or custom HH:MM:SS), and **Stopwatch** modes.
+   - Features flip-clock or standard tabular typography, customizable timer text size, custom uploaded alarm ringtones, fullscreen immersion, Focus Garden virtual tree growth (`Seedling` -> `Ancient Oak`), Strict Focus tab-switch integrity tracking, 20-20-20 eye-care reminders, and keyboard shortcuts (`Space`, `F`, `R`).
+2. **Study Notes & Flashcards (`/notes`)**
+   - Notion-style slash-command (`/h1`, `/h2`, `/todo`, `/bullet`, `/toggle`, `/callout`, `/code`, `/quote`, `/divider`) block editor with Cornell, Lecture, Feynman, and Blank templates.
+   - Converts collapsible Q&A `/toggle` blocks directly into flashcards using the **SuperMemo SM-2** spaced-repetition algorithm (`Again`, `Hard`, `Good`, `Easy`) with keyboard shortcuts (`1–4`, `Space`) and Markdown export.
+3. **Study Planner & Exam Countdowns (`/planner`)**
+   - Daily list, 7-day weekly time-block calendar, and Kanban status board views with low/medium/high priorities, daily/weekly recurring blocks, `.ics` calendar export, and 1-click Focus Timer launch.
+4. **Handwritten Answer Sheet Checker (`/grader`)**
+   - Accepts Question Papers (PDF, images, or text) and Handwritten Answer Sheets (multi-page PDF or up to 8 page photos) with lenient, standard, or strict examiner grading.
+   - Returns question-by-question marks, handwritten transcript, mistakes found, Strong Topics (`>=75%`) vs. Weak Topics (`<75%`), 1-click conversion of weak topics into flashcards or planner blocks, Markdown download, and printable PDF report sheets.
+5. **AI Study Coach & Academic Hub (`/ai`)**
+   - Gemini-powered tutor supporting text, uploaded textbook/diagram photos, and live Web Speech API voice dictation with KaTeX mathematical formatting, Quiz Generator, Exam Study Plan Generator, AI Analytics, and persistent History.
+6. **Study Lab (`/tools`)**
+   - Includes the Eisenhower Priority Matrix, Cloze fill-in-the-blank trainer, Feynman Technique worksheet (saveable to Study Notes), reading/problem pacer, and GPA/study-hour estimator.
+7. **Analytics, Weekly Reports & Rankings (`/analytics`, `/report`, `/leaderboard`)**
+   - Tracks 365-day study heatmaps, daily/hourly productivity charts, subject distribution, CSV exports, consistency grades (`D` through `S`), optional SMTP weekly email reports, and global scholar leaderboards.
+8. **Music & Ambient Focus Audio (`/music`)**
+   - Plays YouTube videos/playlists, Spotify focus embeds, and multi-layer Web Audio API ambient channels (Rain, Pink Noise, Brown Noise, Forest Wind, Alpha 10Hz Binaural, Lo-Fi Chords).
+
+## 3. Research Principles Embedded in FocusDesk
+- **Retrieval Practice (Active Recall):** Roediger & Karpicke (2006) showed testing/retrieval yields markedly stronger long-term recall than repeated passive reading (`https://doi.org/10.1111/j.1467-9280.2006.01693.x`).
+- **Practice Testing & Distributed Practice:** Dunlosky et al. (2013) rated spaced practice and practice testing as the two highest-utility learning techniques (`https://doi.org/10.1177/1529100612453266`).
+- **SM-2 Spaced Repetition:** FocusDesk's flashcard scheduler uses the SuperMemo SM-2 interval and ease-factor model (`https://www.supermemo.com/en/blog/application-of-a-computer-to-improve-the-results-obtained-in-working-with-the-supermemo-method`).
+- **Pomodoro Timeboxing:** FocusDesk implements structured 25/5 and 50/10 Pomodoro intervals (`https://en.wikipedia.org/wiki/Pomodoro_Technique`).
+
+## 4. Machine-Readable Discovery Files
+- Summary: `/llms.txt`
+- Compact Index: `/llms-small.txt`
+- Crawler & Agent Directives: `/robots.txt`, `/sitemap.xml`, `/.well-known/ai.txt`
