@@ -8,6 +8,9 @@ import AppHeader from "@/components/layout/AppHeader";
 import WallpaperBackground from "@/components/layout/WallpaperBackground";
 import UnifiedMediaController from "@/components/music/UnifiedMediaController";
 import WinterChristmasOverlay from "@/components/effects/WinterChristmasOverlay";
+import CommandPalette from "@/components/tools/CommandPalette";
+import QuickScratchpad from "@/components/tools/QuickScratchpad";
+import BoxBreathingModal from "@/components/tools/BoxBreathingModal";
 import OnboardingWizard from "@/components/onboarding/OnboardingWizard";
 import { useTimerStore } from "@/store/timerStore";
 import { useThemeStore } from "@/store/themeStore";
@@ -20,6 +23,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const queryClient = useQueryClient();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
+  const [scratchpadOpen, setScratchpadOpen] = useState(false);
+  const [breathingOpen, setBreathingOpen] = useState(false);
   const onboardingCheckedRef = React.useRef<string | null>(null);
   const {
     isRunning,
@@ -198,7 +203,17 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   // Global keyboard shortcuts (Space = Start/Pause, F = Fullscreen, R = Reset)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Don't trigger if user is typing in an input, textarea, or contentEditable
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "j") {
+        e.preventDefault();
+        setScratchpadOpen((prev) => !prev);
+        return;
+      }
+
+      if (e.metaKey || e.ctrlKey || e.altKey) {
+        return;
+      }
+
+      // Don't trigger single-key shortcuts if user is typing in an input, textarea, or contentEditable
       const target = e.target as HTMLElement;
       if (
         target.tagName === "INPUT" ||
@@ -274,6 +289,21 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         isOpen={onboardingOpen}
         onClose={() => setOnboardingOpen(false)}
         userProfile={userProfile}
+      />
+
+      {/* Quick Command Palette (Ctrl/Cmd + K) & Focus Tools */}
+      <CommandPalette
+        onToggleFullscreen={toggleFullscreen}
+        onOpenScratchpad={() => setScratchpadOpen(true)}
+        onOpenBreathing={() => setBreathingOpen(true)}
+      />
+      <QuickScratchpad
+        open={scratchpadOpen}
+        onClose={() => setScratchpadOpen(false)}
+      />
+      <BoxBreathingModal
+        open={breathingOpen}
+        onClose={() => setBreathingOpen(false)}
       />
     </div>
   );

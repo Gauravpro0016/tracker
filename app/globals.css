@@ -120,4 +120,22 @@ body {
   color: #ffffff;
 }
 
+@keyframes signatureShimmer {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 200% 50%;
+  }
+}
+
+.creator-shimmer {
+  background: linear-gradient(90deg, #a3a3a3 0%, #ffffff 35%, #facc15 50%, #ffffff 65%, #a3a3a3 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: signatureShimmer 4.5s linear infinite;
+}
+
 

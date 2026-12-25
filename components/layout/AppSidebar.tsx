@@ -22,6 +22,7 @@ import {
   LogIn,
   Sparkles,
   FileBarChart,
+  FileText,
   Music,
   X,
   type LucideIcon,
@@ -84,6 +85,7 @@ function AppSidebar({ mobileOpen, setMobileOpen }: SidebarProps) {
       items: [
         { label: "Timer", href: "/timer", icon: Timer, highlight: isRunning },
         { label: "AI Coach", href: "/ai", icon: Sparkles, badge: "AI" },
+        { label: "Study Notes", href: "/notes", icon: FileText },
         { label: "Planner", href: "/planner", icon: Calendar },
         { label: "Habits", href: "/habits", icon: CheckSquare },
         { label: "Goals", href: "/goals", icon: Target },

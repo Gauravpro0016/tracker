@@ -134,7 +134,7 @@ export default function AmbientAudioControl() {
               className="w-full py-2 px-3 rounded-xl bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 hover:border-neutral-700 text-xs text-neutral-300 hover:text-white flex items-center justify-center gap-1.5 transition-colors font-medium"
             >
               <Headphones className="w-3.5 h-3.5 text-amber-400" />
-              <span>Spotify Music</span>
+              <span>YouTube &amp; Spotify Music</span>
             </Link>
           </div>
         </div>

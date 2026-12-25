@@ -2,7 +2,6 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useSession } from "next-auth/react";
 import {
   Play,
   Pause,
@@ -15,14 +14,15 @@ import {
   ChevronUp,
   ChevronDown,
   Music,
+  Youtube,
 } from "lucide-react";
 import { useMusicStore } from "@/store/musicStore";
 import { useTimerStore } from "@/store/timerStore";
 
 declare global {
   interface Window {
-    Spotify: any;
-    onSpotifyWebPlaybackSDKReady: () => void;
+    YT: any;
+    onYouTubeIframeAPIReady: () => void;
   }
 }
 
@@ -35,7 +35,6 @@ export function SpotifyIcon({ className = "w-4 h-4" }: { className?: string }) {
 }
 
 export default function UnifiedMediaController() {
-  const { data: session } = useSession();
   const {
     currentTrack,
     isPlaying,
@@ -49,15 +48,124 @@ export default function UnifiedMediaController() {
   } = useMusicStore();
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const [showSpotifyEmbed, setShowSpotifyEmbed] = useState(false);
-  const [spotifyConnectOk, setSpotifyConnectOk] = useState(false);
+  const ytContainerRef = useRef<HTMLDivElement | null>(null);
+  const ytPlayerRef = useRef<any>(null);
+
+  const [ytApiReady, setYtApiReady] = useState(false);
+  const [showEmbed, setShowEmbed] = useState(true);
+
   const sidebarCollapsed = useTimerStore((s) => s.sidebarCollapsed);
   const isFullscreen = useTimerStore((s) => s.isFullscreen);
 
   const isSpotify = currentTrack?.type === "spotify";
+  const isYouTube = currentTrack?.type === "youtube";
   const isAudio = currentTrack?.type === "audio";
 
-  // Native HTML5 Audio engine for catalog preview tracks
+  // Load YouTube IFrame Player API lazily when a YouTube track/playlist is selected
+  useEffect(() => {
+    if (!isYouTube || typeof window === "undefined") return;
+    if (window.YT && window.YT.Player) {
+      setYtApiReady(true);
+      return;
+    }
+
+    const existingScript = document.getElementById("youtube-iframe-api");
+    if (!existingScript) {
+      const tag = document.createElement("script");
+      tag.id = "youtube-iframe-api";
+      tag.src = "https://www.youtube.com/iframe_api";
+      document.body.appendChild(tag);
+    }
+
+    const prevReady = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => {
+      if (prevReady) prevReady();
+      setYtApiReady(true);
+    };
+  }, [isYouTube]);
+
+  // Initialize / switch YouTube video or playlist in player
+  useEffect(() => {
+    if (!currentTrack || !isYouTube || !ytApiReady || !ytContainerRef.current) return;
+
+    const listMatch = currentTrack.embedUrl.match(/[?&]list=([a-zA-Z0-9_-]+)/);
+    const playlistId = listMatch?.[1] || (currentTrack.mediaType === "playlist" ? currentTrack.id : undefined);
+    const isPurePlaylist = currentTrack.embedUrl.includes("videoseries") || (currentTrack.mediaType === "playlist" && currentTrack.id === playlistId);
+    const videoId = isPurePlaylist ? undefined : currentTrack.id;
+
+    if (ytPlayerRef.current && typeof ytPlayerRef.current.destroy === "function") {
+      try {
+        ytPlayerRef.current.destroy();
+      } catch {
+        // ignore
+      }
+      ytPlayerRef.current = null;
+    }
+
+    const mountEl = document.createElement("div");
+    mountEl.style.width = "100%";
+    mountEl.style.height = "100%";
+    ytContainerRef.current.innerHTML = "";
+    ytContainerRef.current.appendChild(mountEl);
+
+    ytPlayerRef.current = new window.YT.Player(mountEl, {
+      width: "100%",
+      height: "180",
+      videoId,
+      playerVars: {
+        autoplay: 1,
+        controls: 1,
+        enablejsapi: 1,
+        rel: 0,
+        ...(playlistId ? { listType: "playlist", list: playlistId } : {}),
+      },
+      events: {
+        onReady: (e: any) => {
+          e.target.setVolume(volume);
+          if (isPlaying) e.target.playVideo();
+          else e.target.pauseVideo();
+        },
+        onStateChange: (e: any) => {
+          if (e.data === window.YT?.PlayerState?.ENDED && !playlistId && queue.length > 1) {
+            playNext();
+          }
+        },
+      },
+    });
+
+    return () => {
+      if (ytPlayerRef.current && typeof ytPlayerRef.current.destroy === "function") {
+        try {
+          ytPlayerRef.current.destroy();
+        } catch {
+          // ignore
+        }
+        ytPlayerRef.current = null;
+      }
+    };
+  }, [currentTrack?.id, currentTrack?.embedUrl, isYouTube, ytApiReady]);
+
+  // Sync YouTube play/pause & volume reactively
+  useEffect(() => {
+    if (!isYouTube) return;
+    const player = ytPlayerRef.current;
+    if (!player) return;
+
+    try {
+      if (typeof player.setVolume === "function") {
+        player.setVolume(volume);
+      }
+      if (isPlaying && typeof player.playVideo === "function") {
+        player.playVideo();
+      } else if (!isPlaying && typeof player.pauseVideo === "function") {
+        player.pauseVideo();
+      }
+    } catch {
+      // player initializing
+    }
+  }, [isYouTube, isPlaying, volume]);
+
+  // Native HTML5 Audio engine for catalog tracks
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio || !isAudio || !currentTrack) return;
@@ -69,45 +177,6 @@ export default function UnifiedMediaController() {
       audio.pause();
     }
   }, [currentTrack?.id, currentTrack?.embedUrl, isAudio, isPlaying, volume]);
-
-  // Sync Spotify Web API Connect playback when Spotify track changes or play/pause toggles
-  useEffect(() => {
-    if (!currentTrack || !isSpotify || !session?.user) {
-      setSpotifyConnectOk(false);
-      return;
-    }
-
-    const triggerSpotifyApi = async () => {
-      try {
-        if (isPlaying) {
-          const isContext =
-            currentTrack.mediaType === "playlist" || currentTrack.mediaType === "album";
-          const res = await fetch("/api/integrations/spotify/player", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              action: "play",
-              ...(isContext
-                ? { contextUri: currentTrack.uri || `spotify:${currentTrack.mediaType}:${currentTrack.id}` }
-                : { uri: currentTrack.uri || `spotify:track:${currentTrack.id}` }),
-            }),
-          });
-          setSpotifyConnectOk(res.ok);
-        } else {
-          const res = await fetch("/api/integrations/spotify/player", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ action: "pause" }),
-          });
-          setSpotifyConnectOk(res.ok);
-        }
-      } catch {
-        setSpotifyConnectOk(false);
-      }
-    };
-
-    triggerSpotifyApi();
-  }, [currentTrack?.id, isSpotify, isPlaying, session?.user]);
 
   if (!currentTrack) return null;
 
@@ -126,16 +195,26 @@ export default function UnifiedMediaController() {
           ref={audioRef}
           src={currentTrack.embedUrl}
           onEnded={() => {
-            if (queue.length > 1) {
-              playNext();
-            }
+            if (queue.length > 1) playNext();
           }}
         />
       )}
 
-      {/* Inline Spotify embed fallback when Spotify Connect device isn't active */}
-      {isSpotify && (!spotifyConnectOk || showSpotifyEmbed) && isPlaying && (
-        <div className="mb-2 rounded-2xl overflow-hidden border border-neutral-800 bg-black shadow-2xl">
+      {/* YouTube Video / Playlist Player Container (stays mounted so collapsing keeps audio playing!) */}
+      {isYouTube && (
+        <div
+          ref={ytContainerRef}
+          className={
+            showEmbed
+              ? "mb-2 rounded-2xl overflow-hidden border border-white/[0.1] bg-black shadow-2xl h-[180px] w-full"
+              : "w-px h-px opacity-0 pointer-events-none overflow-hidden fixed bottom-0 left-0"
+          }
+        />
+      )}
+
+      {/* Spotify Embed Player */}
+      {isSpotify && showEmbed && isPlaying && (
+        <div className="mb-2 rounded-2xl overflow-hidden border border-white/[0.1] bg-black shadow-2xl">
           <iframe
             key={currentTrack.embedUrl}
             src={currentTrack.embedUrl}
@@ -149,11 +228,10 @@ export default function UnifiedMediaController() {
         </div>
       )}
 
-      <div className="flex items-center gap-2 px-3 py-2 rounded-2xl bg-neutral-950/95 border border-neutral-800 shadow-2xl backdrop-blur-xl text-white text-xs">
-        {/* Thumbnail / Icon */}
+      <div className="flex items-center gap-2 px-3 py-2 rounded-2xl bg-[#0a0a0d]/95 border border-white/[0.1] shadow-2xl backdrop-blur-xl text-white text-xs">
         <Link
           href="/music"
-          className="w-8 h-8 rounded-xl bg-neutral-900 border border-neutral-800 flex items-center justify-center shrink-0 overflow-hidden"
+          className="w-8 h-8 rounded-xl bg-neutral-900 border border-white/[0.08] flex items-center justify-center shrink-0 overflow-hidden"
           title="Open Music Hub"
         >
           {currentTrack.thumbnail ? (
@@ -164,14 +242,15 @@ export default function UnifiedMediaController() {
             />
           ) : isSpotify ? (
             <SpotifyIcon className="w-4 h-4 text-emerald-400" />
+          ) : isYouTube ? (
+            <Youtube className="w-4 h-4 text-rose-500" />
           ) : (
             <Music className="w-4 h-4 text-sky-400" />
           )}
         </Link>
 
-        {/* Track Info */}
         <div className="min-w-0 flex-1 pr-1">
-          <p className="font-bold text-white truncate text-xs leading-tight">
+          <p className="font-semibold text-white truncate text-xs leading-tight">
             {currentTrack.title}
           </p>
           <p className="text-[10px] text-neutral-400 truncate flex items-center gap-1">
@@ -181,18 +260,17 @@ export default function UnifiedMediaController() {
               }`}
             />
             <span className="truncate">
-              {currentTrack.subtitle || (isSpotify ? "Spotify" : "Audio")}
+              {currentTrack.subtitle || (isSpotify ? "Spotify" : isYouTube ? "YouTube" : "Audio")}
             </span>
           </p>
         </div>
 
-        {/* Controls */}
         <div className="flex items-center gap-0.5 shrink-0">
           {queue.length > 1 && (
             <button
               type="button"
               onClick={playPrev}
-              className="p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-neutral-900 transition-colors inline-flex"
+              className="p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-white/[0.06] transition-colors inline-flex"
               title="Previous track"
             >
               <SkipBack className="w-3.5 h-3.5" />
@@ -203,7 +281,7 @@ export default function UnifiedMediaController() {
             type="button"
             onClick={togglePlay}
             className="p-1.5 rounded-xl bg-white text-black hover:bg-neutral-200 transition-colors"
-            title={isPlaying ? "Pause music" : "Play music"}
+            title={isPlaying ? "Pause" : "Play"}
           >
             {isPlaying ? (
               <Pause className="w-3.5 h-3.5 fill-black" />
@@ -216,18 +294,18 @@ export default function UnifiedMediaController() {
             <button
               type="button"
               onClick={playNext}
-              className="p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-neutral-900 transition-colors inline-flex"
+              className="p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-white/[0.06] transition-colors inline-flex"
               title="Next track"
             >
               <SkipForward className="w-3.5 h-3.5" />
             </button>
           )}
 
-          {isAudio && (
+          {(isAudio || isYouTube) && (
             <button
               type="button"
               onClick={() => setVolume(volume > 0 ? 0 : 80)}
-              className="p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-neutral-900 transition-colors inline-flex"
+              className="p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-white/[0.06] transition-colors inline-flex"
               title={volume > 0 ? "Mute" : "Unmute"}
             >
               {volume > 0 ? (
@@ -238,14 +316,14 @@ export default function UnifiedMediaController() {
             </button>
           )}
 
-          {isSpotify && spotifyConnectOk && (
+          {(isSpotify || isYouTube) && (
             <button
               type="button"
-              onClick={() => setShowSpotifyEmbed((s) => !s)}
-              className="p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-neutral-900 transition-colors"
-              title="Toggle mini embed"
+              onClick={() => setShowEmbed((s) => !s)}
+              className="p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-white/[0.06] transition-colors"
+              title={showEmbed ? "Minimize video/embed (audio keeps playing)" : "Show player embed"}
             >
-              {showSpotifyEmbed ? (
+              {showEmbed ? (
                 <ChevronDown className="w-3.5 h-3.5" />
               ) : (
                 <ChevronUp className="w-3.5 h-3.5" />
@@ -255,7 +333,7 @@ export default function UnifiedMediaController() {
 
           <Link
             href="/music"
-            className="p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-neutral-900 transition-colors"
+            className="p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-white/[0.06] transition-colors"
             title="Open Music Hub"
           >
             <ExternalLink className="w-3.5 h-3.5" />
@@ -264,7 +342,7 @@ export default function UnifiedMediaController() {
           <button
             type="button"
             onClick={stopMusic}
-            className="p-1.5 rounded-lg text-neutral-400 hover:text-rose-400 hover:bg-neutral-900 transition-colors"
+            className="p-1.5 rounded-lg text-neutral-400 hover:text-rose-400 hover:bg-white/[0.06] transition-colors"
             title="Stop & clear track"
           >
             <X className="w-3.5 h-3.5" />

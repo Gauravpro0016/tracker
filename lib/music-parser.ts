@@ -1,9 +1,9 @@
-export type MusicType = "spotify" | "audio" | "ambient" | "none";
+export type MusicType = "spotify" | "youtube" | "audio" | "ambient" | "none";
 
 export interface ParsedMusic {
-  type: "spotify" | "audio";
+  type: "spotify" | "youtube" | "audio";
   id: string;
-  mediaType?: "track" | "playlist" | "album" | "artist" | "episode";
+  mediaType?: "track" | "playlist" | "album" | "artist" | "episode" | "video";
   title: string;
   subtitle?: string;
   thumbnail?: string;
@@ -16,8 +16,8 @@ export interface MusicPreset {
   id: string;
   title: string;
   subtitle: string;
-  type: "spotify";
-  mediaType?: "playlist";
+  type: "spotify" | "youtube";
+  mediaType?: "playlist" | "video";
   thumbnail?: string;
   uri?: string;
   embedUrl: string;
@@ -38,7 +38,7 @@ export const SPOTIFY_PRESETS: MusicPreset[] = [
     embedUrl: "https://open.spotify.com/embed/playlist/37i9dQZF1DX8Uebhn9wzrS?utm_source=generator&theme=0",
     originalUrl: "https://open.spotify.com/playlist/37i9dQZF1DX8Uebhn9wzrS",
     iconName: "Disc3",
-    badge: "Spotify Official",
+    badge: "Spotify",
   },
   {
     id: "37i9dQZF1DWZeKCadgRdKQ",
@@ -133,21 +133,70 @@ export const SPOTIFY_PRESETS: MusicPreset[] = [
   },
 ];
 
+export const YOUTUBE_PRESETS: MusicPreset[] = [
+  {
+    id: "jfKfPfyJRdk",
+    title: "Lofi Girl 24/7 Radio",
+    subtitle: "Beats to relax/study to",
+    type: "youtube",
+    mediaType: "video",
+    thumbnail: "https://i.ytimg.com/vi/jfKfPfyJRdk/hqdefault.jpg",
+    embedUrl: "https://www.youtube-nocookie.com/embed/jfKfPfyJRdk?autoplay=1&enablejsapi=1",
+    originalUrl: "https://www.youtube.com/watch?v=jfKfPfyJRdk",
+    iconName: "Headphones",
+    badge: "24/7 Live",
+  },
+  {
+    id: "4xDzrJKXOOY",
+    title: "Synthwave Radio",
+    subtitle: "Chill retro & cyberpunk study beats",
+    type: "youtube",
+    mediaType: "video",
+    thumbnail: "https://i.ytimg.com/vi/4xDzrJKXOOY/hqdefault.jpg",
+    embedUrl: "https://www.youtube-nocookie.com/embed/4xDzrJKXOOY?autoplay=1&enablejsapi=1",
+    originalUrl: "https://www.youtube.com/watch?v=4xDzrJKXOOY",
+    iconName: "Radio",
+    badge: "Synthwave",
+  },
+  {
+    id: "WPni755-Krg",
+    title: "Alpha Study Waves",
+    subtitle: "Binaural deep focus frequencies",
+    type: "youtube",
+    mediaType: "video",
+    thumbnail: "https://i.ytimg.com/vi/WPni755-Krg/hqdefault.jpg",
+    embedUrl: "https://www.youtube-nocookie.com/embed/WPni755-Krg?autoplay=1&enablejsapi=1",
+    originalUrl: "https://www.youtube.com/watch?v=WPni755-Krg",
+    iconName: "Waves",
+    badge: "Focus",
+  },
+  {
+    id: "mPZkdNFkNps",
+    title: "Cozy Rain Cafe",
+    subtitle: "Gentle rainfall & warm ambience",
+    type: "youtube",
+    mediaType: "video",
+    thumbnail: "https://i.ytimg.com/vi/mPZkdNFkNps/hqdefault.jpg",
+    embedUrl: "https://www.youtube-nocookie.com/embed/mPZkdNFkNps?autoplay=1&enablejsapi=1",
+    originalUrl: "https://www.youtube.com/watch?v=mPZkdNFkNps",
+    iconName: "CloudRain",
+    badge: "Ambience",
+  },
+];
+
 /**
- * High-speed URL parser for Spotify links (0ms local regex).
- * Supports standard web URLs and spotify: URIs.
+ * Local zero-latency URL parser for Spotify & YouTube links (tracks, videos, and playlists).
  */
 export function parseMusicUrl(rawUrl: string): ParsedMusic | null {
   if (!rawUrl || typeof rawUrl !== "string") return null;
   const url = rawUrl.trim();
 
   // 1. Spotify web URL
-  // Matches: open.spotify.com/(track|playlist|album|artist|episode)/[id]
   const spotifyWebMatch = url.match(
-    /open\.spotify\.com\/(track|playlist|album|artist|episode)\/([a-zA-Z0-9]+)/i
+    /open\.spotify\.com\/(?:intl-[a-z-]+\/)?(track|playlist|album|artist|episode)\/([a-zA-Z0-9]+)/i
   );
   if (spotifyWebMatch) {
-    const mediaType = spotifyWebMatch[1] as ParsedMusic["mediaType"];
+    const mediaType = spotifyWebMatch[1].toLowerCase() as ParsedMusic["mediaType"];
     const id = spotifyWebMatch[2];
     const embedUrl = `https://open.spotify.com/embed/${mediaType}/${id}?utm_source=generator&theme=0`;
     const title = `Spotify ${mediaType ? mediaType.charAt(0).toUpperCase() + mediaType.slice(1) : "Playlist"}`;
@@ -166,7 +215,7 @@ export function parseMusicUrl(rawUrl: string): ParsedMusic | null {
     /spotify:(track|playlist|album|artist):([a-zA-Z0-9]+)/i
   );
   if (spotifyUriMatch) {
-    const mediaType = spotifyUriMatch[1] as ParsedMusic["mediaType"];
+    const mediaType = spotifyUriMatch[1].toLowerCase() as ParsedMusic["mediaType"];
     const id = spotifyUriMatch[2];
     const embedUrl = `https://open.spotify.com/embed/${mediaType}/${id}?utm_source=generator&theme=0`;
     const title = `Spotify ${mediaType ? mediaType.charAt(0).toUpperCase() + mediaType.slice(1) : "Playlist"}`;
@@ -180,6 +229,44 @@ export function parseMusicUrl(rawUrl: string): ParsedMusic | null {
     };
   }
 
+  // 2. YouTube parsing (supports youtube.com, music.youtube.com, m.youtube.com, youtu.be, playlists)
+  const ytVideoMatch = url.match(
+    /(?:(?:music\.|m\.)?youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?|live|shorts)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/i
+  );
+  const ytPlaylistMatch = url.match(/[?&]list=([a-zA-Z0-9_-]+)/i);
+
+  if (ytVideoMatch) {
+    const videoId = ytVideoMatch[1];
+    const playlistId = ytPlaylistMatch ? ytPlaylistMatch[1] : null;
+    let embedUrl = `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&enablejsapi=1`;
+    if (playlistId) {
+      embedUrl += `&list=${playlistId}`;
+    }
+    return {
+      type: "youtube",
+      id: videoId,
+      mediaType: playlistId ? "playlist" : "video",
+      title: playlistId ? "YouTube Mix / Playlist" : "YouTube Video",
+      subtitle: "YouTube",
+      thumbnail: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+      embedUrl,
+      originalUrl: url,
+    };
+  }
+
+  if (ytPlaylistMatch) {
+    const playlistId = ytPlaylistMatch[1];
+    const embedUrl = `https://www.youtube-nocookie.com/embed/videoseries?list=${playlistId}&autoplay=1&enablejsapi=1`;
+    return {
+      type: "youtube",
+      id: playlistId,
+      mediaType: "playlist",
+      title: "YouTube Playlist",
+      subtitle: "YouTube Playlist",
+      embedUrl,
+      originalUrl: url,
+    };
+  }
+
   return null;
 }
-

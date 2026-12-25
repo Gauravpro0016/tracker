@@ -115,8 +115,8 @@ export default function LandingPage() {
     },
     {
       icon: Headphones,
-      title: "Spotify & Ambient Audio",
-      desc: "Stream focus playlists or built-in rain, white noise, and harmonic drones inside one desk.",
+      title: "YouTube, Spotify & Ambient Audio",
+      desc: "Stream YouTube playlists, Spotify focus mixes, or built-in rain and white noise inside one desk.",
     },
   ];
 
@@ -536,11 +536,23 @@ export default function LandingPage() {
 
       {/* Minimal Footer */}
       <footer className="border-t border-white/[0.06] bg-[#050507] relative z-10">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-7 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-neutral-500">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-7 flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-neutral-500">
           <div className="flex items-center gap-2">
             <BrandLogo className="w-6 h-6 rounded-md" />
             <span className="text-neutral-400">FocusDesk</span>
           </div>
+
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/[0.03] border border-white/[0.08] hover:border-white/20 transition-all duration-300 group">
+            <span className="relative flex h-2 w-2">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-60" />
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-400" />
+            </span>
+            <span className="text-neutral-400">Made by</span>
+            <span className="creator-shimmer font-semibold tracking-wide group-hover:scale-105 transition-transform duration-300 inline-block">
+              its Gaurav
+            </span>
+          </div>
+
           <div className="flex flex-wrap items-center justify-center gap-5">
             <Link href="/timer" className="hover:text-white transition-colors">
               Timer

@@ -11,6 +11,8 @@ import Goal from "@/models/Goal";
 import PlannerItem from "@/models/PlannerItem";
 import Exam from "@/models/Exam";
 import CreditTransaction from "@/models/CreditTransaction";
+import StudyNote from "@/models/StudyNote";
+import Flashcard from "@/models/Flashcard";
 import { ensureUserReferralAndCredits, REWARDS } from "@/lib/credits";
 
 export const dynamic = "force-dynamic";
@@ -152,6 +154,8 @@ export async function DELETE() {
       PlannerItem.deleteMany({ userId: uid }),
       Exam.deleteMany({ userId: uid }),
       CreditTransaction.deleteMany({ userId: uid }),
+      StudyNote.deleteMany({ userId: uid }),
+      Flashcard.deleteMany({ userId: uid }),
     ]);
 
     return NextResponse.json({ message: "Account deleted successfully" });

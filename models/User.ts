@@ -20,19 +20,6 @@ export interface IUser extends Document {
   aiCredits: number;
   totalCreditsEarned: number;
   unlockedAchievementRewards: string[];
-  integrations?: {
-    spotify?: {
-      connected: boolean;
-      accountId?: string;
-      displayName?: string;
-      email?: string;
-      avatar?: string;
-      product?: string;
-      accessToken?: string;
-      refreshToken?: string;
-      expiresAt?: Date | null;
-    };
-  };
   theme: {
     preset: string;
     backgroundColor: string;
@@ -99,19 +86,6 @@ const UserSchema = new Schema<IUser>(
     aiCredits: { type: Number, default: 50 },
     totalCreditsEarned: { type: Number, default: 50 },
     unlockedAchievementRewards: { type: [String], default: [] },
-    integrations: {
-      spotify: {
-        connected: { type: Boolean, default: false },
-        accountId: { type: String, default: "" },
-        displayName: { type: String, default: "" },
-        email: { type: String, default: "" },
-        avatar: { type: String, default: "" },
-        product: { type: String, default: "" },
-        accessToken: { type: String, select: false, default: "" },
-        refreshToken: { type: String, select: false, default: "" },
-        expiresAt: { type: Date, default: null },
-      },
-    },
     theme: {
       preset: { type: String, default: "black-white" },
       backgroundColor: { type: String, default: "#000000" },

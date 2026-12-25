@@ -4,7 +4,7 @@ import React from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { useQuery } from "@tanstack/react-query";
-import { Menu, Maximize, Flame, Play, Pause, Headphones, Coins } from "lucide-react";
+import { Menu, Maximize, Flame, Play, Pause, Headphones, Coins, Search, Youtube } from "lucide-react";
 import { useTimerStore } from "@/store/timerStore";
 import { useMusicStore } from "@/store/musicStore";
 import { formatTime } from "@/lib/utils";
@@ -115,6 +115,20 @@ export default function AppHeader({ setMobileOpen, toggleFullscreen }: HeaderPro
 
       {/* Right controls */}
       <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        {/* Command Palette Trigger */}
+        <button
+          type="button"
+          onClick={() => window.dispatchEvent(new CustomEvent("focusdesk:open-command-palette"))}
+          className="h-8 px-2.5 rounded-lg border border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.07] text-neutral-400 hover:text-white transition-colors flex items-center gap-2 text-xs shrink-0"
+          title="Quick Command Palette (Ctrl+K)"
+        >
+          <Search className="w-3.5 h-3.5 shrink-0" />
+          <span className="hidden md:inline text-neutral-400">Command</span>
+          <kbd className="hidden md:inline text-[10px] font-mono text-neutral-500 px-1 py-0.5 rounded bg-white/[0.04] border border-white/[0.08]">
+            ⌘K
+          </kbd>
+        </button>
+
         {/* Music Hub Link (Spotify) */}
         <Link
           href="/music"
@@ -123,10 +137,14 @@ export default function AppHeader({ setMobileOpen, toggleFullscreen }: HeaderPro
               ? "border-white/20 bg-white/[0.08] text-white"
               : "border-white/[0.08] bg-white/[0.03] text-neutral-400 hover:text-white hover:bg-white/[0.07]"
           }`}
-          title={currentTrack ? `Now Playing: ${currentTrack.title}` : "Spotify Music Hub"}
+          title={currentTrack ? `Now Playing: ${currentTrack.title}` : "YouTube & Spotify Music Hub"}
         >
           {currentTrack ? (
-            <SpotifyIcon className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+            currentTrack.type === "youtube" ? (
+              <Youtube className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+            ) : (
+              <SpotifyIcon className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+            )
           ) : (
             <Headphones className="w-3.5 h-3.5 shrink-0" />
           )}
