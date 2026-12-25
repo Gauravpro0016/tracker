@@ -13,9 +13,10 @@ export async function GET(
   { params }: { params: { username: string } }
 ) {
   try {
-    const rawUsername = params.username?.trim().toLowerCase();
-    if (!rawUsername) {
-      return NextResponse.json({ error: "Username is required" }, { status: 400 });
+    const rawUsername =
+      typeof params.username === "string" ? params.username.trim().toLowerCase() : "";
+    if (!rawUsername || !/^[a-z0-9_.-]{2,40}$/.test(rawUsername)) {
+      return NextResponse.json({ error: "Valid username is required" }, { status: 400 });
     }
 
     await connectToDatabase();

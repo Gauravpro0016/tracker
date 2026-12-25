@@ -36,7 +36,7 @@ export default function WallpaperBackground() {
   };
 
   if (!mounted) {
-    return <div className="fixed inset-0 pointer-events-none -z-10 bg-black select-none" />;
+    return <div className="fixed inset-0 pointer-events-none -z-10 bg-black select-none print:hidden" />;
   }
 
   const resolvedImageUrl = resolveWallpaperUrl(wallpaper.url);
@@ -44,7 +44,7 @@ export default function WallpaperBackground() {
   const overlayVal = wallpaper.overlayOpacity !== undefined ? wallpaper.overlayOpacity : 0.5;
 
   return (
-    <div className="fixed inset-0 pointer-events-none -z-10 overflow-hidden select-none">
+    <div className="fixed inset-0 pointer-events-none -z-10 overflow-hidden select-none print:hidden">
       {/* Background Media */}
       {wallpaper.type === "preset" || wallpaper.type === "image" ? (
         resolvedImageUrl ? (

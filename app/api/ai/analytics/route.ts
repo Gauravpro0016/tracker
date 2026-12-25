@@ -6,11 +6,19 @@ import connectToDatabase from "@/lib/mongodb";
 import StudySession from "@/models/StudySession";
 import { calculateStreaks } from "@/lib/streak";
 import { AI_COSTS, checkUserCredits, consumeAICredits } from "@/lib/credits";
+import { enforceRateLimit, rateLimitResponse } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
   try {
+    const rate = enforceRateLimit(req, {
+      keyPrefix: "ai:analytics",
+      limit: 15,
+      windowMs: 5 * 60 * 1000,
+    });
+    if (!rate.allowed) return rateLimitResponse(rate);
+
     const body = await req.json().catch(() => ({}));
     const { clientMetrics } = body;
 

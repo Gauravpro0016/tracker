@@ -6,6 +6,7 @@ import PlannerItem from "@/models/PlannerItem";
 import Exam from "@/models/Exam";
 import Subject from "@/models/Subject";
 import { plannerItemSchema, examSchema } from "@/lib/validators";
+import { isValidObjectId } from "@/lib/security";
 
 export const dynamic = "force-dynamic";
 
@@ -55,11 +56,19 @@ export async function POST(req: NextRequest) {
           { status: 400 }
         );
       }
+      const examDateObj = new Date(parsed.data.examDate);
+      if (Number.isNaN(examDateObj.getTime())) {
+        return NextResponse.json({ error: "Invalid exam date" }, { status: 400 });
+      }
+      const validSubjectId =
+        parsed.data.subjectId && isValidObjectId(parsed.data.subjectId)
+          ? parsed.data.subjectId
+          : null;
       const exam = await Exam.create({
         userId: user._id.toString(),
         title: parsed.data.title,
-        subjectId: parsed.data.subjectId || null,
-        examDate: new Date(parsed.data.examDate),
+        subjectId: validSubjectId,
+        examDate: examDateObj,
         targetScore: parsed.data.targetScore || "",
         notes: parsed.data.notes || "",
       });
@@ -73,10 +82,14 @@ export async function POST(req: NextRequest) {
           { status: 400 }
         );
       }
+      const validSubjectId =
+        parsed.data.subjectId && isValidObjectId(parsed.data.subjectId)
+          ? parsed.data.subjectId
+          : null;
       const item = await PlannerItem.create({
         userId: user._id.toString(),
         title: parsed.data.title,
-        subjectId: parsed.data.subjectId || null,
+        subjectId: validSubjectId,
         date: parsed.data.date,
         startTime: parsed.data.startTime,
         endTime: parsed.data.endTime,

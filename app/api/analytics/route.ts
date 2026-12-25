@@ -54,8 +54,17 @@ export async function GET(req: NextRequest) {
       startDate.setDate(now.getDate() - 364);
       startDate.setHours(0, 0, 0, 0);
     } else if (range === "custom" && customFrom && customTo) {
-      startDate = new Date(customFrom);
-      now.setTime(new Date(customTo).getTime());
+      const fromDate = new Date(customFrom);
+      const toDate = new Date(customTo);
+      if (Number.isNaN(fromDate.getTime()) || Number.isNaN(toDate.getTime()) || fromDate > toDate) {
+        return NextResponse.json({ error: "Invalid custom date range" }, { status: 400 });
+      }
+      const maxSpanMs = 366 * 24 * 60 * 60 * 1000;
+      if (toDate.getTime() - fromDate.getTime() > maxSpanMs) {
+        return NextResponse.json({ error: "Custom range cannot exceed 366 days" }, { status: 400 });
+      }
+      startDate = fromDate;
+      now.setTime(toDate.getTime());
     } else {
       startDate.setDate(now.getDate() - 6);
     }
@@ -72,12 +81,17 @@ export async function GET(req: NextRequest) {
         .populate("subjectId", "name")
         .lean();
 
+      const csvSafe = (val: string) => {
+        const s = String(val ?? "").replace(/"/g, '""');
+        return /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+      };
+
       let csv = "Date,Started At,Ended At,Subject,Task,Duration (Minutes),Mode\n";
       exportSessions.forEach((s: any) => {
-        const subName = s.subjectId?.name || "General";
-        const mins = (s.durationSeconds / 60).toFixed(1);
-        const taskSafe = (s.task || "").replace(/"/g, '""');
-        csv += `"${new Date(s.startedAt).toLocaleDateString()}", "${new Date(s.startedAt).toLocaleTimeString()}", "${new Date(s.endedAt).toLocaleTimeString()}", "${subName}", "${taskSafe}", ${mins}, "${s.mode}"\n`;
+        const subName = csvSafe(s.subjectId?.name || "General");
+        const mins = (s.durationSeconds / 3600 * 60).toFixed(1);
+        const taskSafe = csvSafe(s.task || "");
+        csv += `"${new Date(s.startedAt).toLocaleDateString()}", "${new Date(s.startedAt).toLocaleTimeString()}", "${new Date(s.endedAt).toLocaleTimeString()}", "${subName}", "${taskSafe}", ${mins}, "${csvSafe(s.mode)}"\n`;
       });
 
       return new NextResponse(csv, {

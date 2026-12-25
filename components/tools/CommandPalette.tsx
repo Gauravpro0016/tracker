@@ -29,6 +29,12 @@ import {
   HeartPulse,
   CornerDownLeft,
   FileText,
+  Wrench,
+  Plus,
+  SkipForward,
+  Waves,
+  Radio,
+  FileCheck2,
 } from "lucide-react";
 import { useTimerStore } from "@/store/timerStore";
 import { useThemeStore } from "@/store/themeStore";
@@ -62,7 +68,7 @@ export default function CommandPalette({
   const [selectedIdx, setSelectedIdx] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const { isRunning, start, pause, reset, setMode, setTargetSeconds } = useTimerStore();
+  const { isRunning, start, pause, reset, extendTime, skipPhase, setMode, setTargetSeconds } = useTimerStore();
   const { theme, setTheme } = useThemeStore();
 
   useEffect(() => {
@@ -124,6 +130,30 @@ export default function CommandPalette({
         action: () => {
           setOpen(false);
           reset();
+        },
+      },
+      {
+        id: "timer-extend-5m",
+        group: "Actions",
+        label: "Add +5 Minutes to Timer",
+        icon: Plus,
+        keywords: "extend add 5 minutes",
+        action: () => {
+          setOpen(false);
+          extendTime(300);
+          toast.success("+5m added to timer");
+        },
+      },
+      {
+        id: "timer-skip-phase",
+        group: "Actions",
+        label: "Skip Pomodoro Phase / Break",
+        icon: SkipForward,
+        keywords: "skip break pomodoro phase",
+        action: () => {
+          setOpen(false);
+          skipPhase();
+          toast.info("Skipped Pomodoro phase");
         },
       },
       {
@@ -214,6 +244,30 @@ export default function CommandPalette({
         },
       },
       {
+        id: "amb-brown",
+        group: "Atmosphere",
+        label: "Play Brown Noise (Deep Focus)",
+        icon: Waves,
+        keywords: "sound audio brown noise deep focus",
+        action: () => {
+          setOpen(false);
+          ambientSound.toggleChannel("brownnoise", 0.65);
+          toast.success("Toggled Brown Noise");
+        },
+      },
+      {
+        id: "amb-binaural",
+        group: "Atmosphere",
+        label: "Play Alpha 10Hz Focus Waves",
+        icon: Radio,
+        keywords: "sound audio binaural alpha 10hz waves",
+        action: () => {
+          setOpen(false);
+          ambientSound.toggleChannel("binaural", 0.55);
+          toast.success("Toggled Alpha 10Hz Waves");
+        },
+      },
+      {
         id: "amb-stop",
         group: "Atmosphere",
         label: "Mute Ambient Sound",
@@ -256,9 +310,11 @@ export default function CommandPalette({
       { id: "nav-timer", group: "Navigate", label: "Focus Timer", icon: Timer, action: go("/timer") },
       { id: "nav-notes", group: "Navigate", label: "Study Notes & Flashcards", icon: FileText, keywords: "notion docs flashcards active recall", action: go("/notes") },
       { id: "nav-ai", group: "Navigate", label: "AI Study Coach", icon: Sparkles, action: go("/ai") },
+      { id: "nav-grader", group: "Navigate", label: "Handwritten Answer Grader (PDF)", icon: FileCheck2, keywords: "grade answer sheet handwritten pdf marks weak strong topics", action: go("/grader") },
       { id: "nav-dash", group: "Navigate", label: "Dashboard", icon: LayoutDashboard, action: go("/dashboard") },
       { id: "nav-report", group: "Navigate", label: "Weekly Study Report", icon: FileBarChart, action: go("/report") },
       { id: "nav-planner", group: "Navigate", label: "Study Planner", icon: Calendar, action: go("/planner") },
+      { id: "nav-tools", group: "Navigate", label: "Study Lab (Matrix, Cloze, Feynman, GPA)", icon: Wrench, keywords: "eisenhower matrix cloze feynman gpa pacer tools", action: go("/tools") },
       { id: "nav-analytics", group: "Navigate", label: "Analytics & Streaks", icon: BarChart3, action: go("/analytics") },
       { id: "nav-habits", group: "Navigate", label: "Daily Habits", icon: CheckSquare, action: go("/habits") },
       { id: "nav-goals", group: "Navigate", label: "Study Goals", icon: Target, action: go("/goals") },
@@ -272,6 +328,8 @@ export default function CommandPalette({
     pause,
     start,
     reset,
+    extendTime,
+    skipPhase,
     setMode,
     setTargetSeconds,
     router,

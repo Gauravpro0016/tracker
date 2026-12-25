@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { useQuery } from "@tanstack/react-query";
@@ -44,11 +44,21 @@ const STUDY_QUOTES = [
 export default function DashboardPage() {
   const { data: session, status: authStatus } = useSession();
 
-  // Quote of the day (based on day of year)
-  const dayOfYear = Math.floor(
-    (Date.now() - new Date(new Date().getFullYear(), 0, 0).getTime()) / (1000 * 60 * 60 * 24)
-  );
-  const todayQuote = STUDY_QUOTES[dayOfYear % STUDY_QUOTES.length];
+  const [todayQuote, setTodayQuote] = useState(STUDY_QUOTES[0]);
+  const [greeting, setGreeting] = useState("Welcome back");
+
+  useEffect(() => {
+    const now = new Date();
+    const dayOfYear = Math.floor(
+      (now.getTime() - new Date(now.getFullYear(), 0, 0).getTime()) / (1000 * 60 * 60 * 24)
+    );
+    setTodayQuote(STUDY_QUOTES[dayOfYear % STUDY_QUOTES.length]);
+
+    const hour = now.getHours();
+    if (hour < 12) setGreeting("Good morning");
+    else if (hour < 18) setGreeting("Good afternoon");
+    else setGreeting("Good evening");
+  }, []);
 
   // Fetch Analytics & Streaks
   const { data: analytics } = useQuery({
@@ -58,29 +68,35 @@ export default function DashboardPage() {
       if (!session?.user) {
         // Fallback for guest mode from localStorage using real streak calculator
         const localSessions = getStorageItem<any[]>("focusdesk-guest-sessions", []);
-        const streakInfo = calculateStreaks(localSessions);
-        const todayStr = new Date().toISOString().split("T")[0];
+        const localTz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+        const streakInfo = calculateStreaks(localSessions, localTz);
+        const historyMap = streakInfo.historyMap || {};
+
+        const dailyData = Array.from({ length: 7 }, (_, i) => {
+          const d = new Date();
+          d.setDate(d.getDate() - (6 - i));
+          const dateKey = d.toLocaleDateString("en-CA", { timeZone: localTz });
+          return {
+            date: dateKey,
+            hours: Number(((historyMap[dateKey] || 0) / 3600).toFixed(2)),
+          };
+        });
+
         const totalSeconds = localSessions.reduce((sum: number, s: any) => sum + (s.durationSeconds || 0), 0);
-        const todayHours = Number(((streakInfo.todayStudiedSeconds || 0) / 3600).toFixed(1));
+        const weekSeconds = dailyData.reduce((sum, d) => sum + d.hours * 3600, 0);
         const totalHours = Number((totalSeconds / 3600).toFixed(1));
+        const thisWeekHours = Number((weekSeconds / 3600).toFixed(1));
+
         return {
           streak: streakInfo,
           stats: {
             totalHours,
             lifetimeHours: totalHours,
             lifetimeSessions: localSessions.length,
-            thisWeekHours: totalHours,
+            thisWeekHours,
             totalSessions: localSessions.length,
           },
-          dailyData: [
-            { date: "Mon", hours: 0 },
-            { date: "Tue", hours: 0 },
-            { date: "Wed", hours: todayHours },
-            { date: "Thu", hours: 0 },
-            { date: "Fri", hours: 0 },
-            { date: "Sat", hours: 0 },
-            { date: "Sun", hours: 0 },
-          ],
+          dailyData,
         };
       }
       const res = await fetch("/api/analytics?range=week");
@@ -125,13 +141,6 @@ export default function DashboardPage() {
       return res.json();
     },
   });
-
-  const greeting = (() => {
-    const hour = new Date().getHours();
-    if (hour < 12) return "Good morning";
-    if (hour < 18) return "Good afternoon";
-    return "Good evening";
-  })();
 
   const currentStreak = analytics?.streak?.currentStreak || 0;
   const longestStreak = analytics?.streak?.longestStreak || currentStreak;

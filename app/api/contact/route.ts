@@ -4,12 +4,31 @@ import ContactMessage from "@/models/ContactMessage";
 import { contactMessageSchema } from "@/lib/validators";
 import { auth } from "@/lib/auth";
 import { getAuthenticatedUser } from "@/lib/auth-user";
+import { isSmtpConfigured, sendContactSupportEmail } from "@/lib/mailer";
+import {
+  enforceRateLimit,
+  rateLimitResponse,
+  isHoneypotTriggered,
+} from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
+    const rate = enforceRateLimit(req, {
+      keyPrefix: "contact:post",
+      limit: 5,
+      windowMs: 15 * 60 * 1000,
+    });
+    if (!rate.allowed) {
+      return rateLimitResponse(rate, "Too many messages sent. Please wait a few minutes.");
+    }
+
+    const body = await req.json().catch(() => ({}));
+    if (isHoneypotTriggered(body)) {
+      return NextResponse.json({ success: true, message: "Thank you for reaching out!" });
+    }
+
     const parsed = contactMessageSchema.safeParse(body);
 
     if (!parsed.success) {
@@ -48,10 +67,49 @@ export async function POST(req: NextRequest) {
       status: "unread",
     });
 
-    console.log(`[Contact Support] New message received from ${newContactMessage.email}: "${newContactMessage.subject}"`);
+    const supportInbox =
+      (process.env.CONTACT_EMAIL || "").trim() ||
+      (process.env.SMTP_USER || "").trim();
+
+    let emailSent = false;
+    let emailError: string | undefined;
+
+    if (isSmtpConfigured() && supportInbox) {
+      const delivery = await sendContactSupportEmail({
+        to: supportInbox,
+        fromName: newContactMessage.name,
+        fromEmail: newContactMessage.email,
+        subject: newContactMessage.subject,
+        message: newContactMessage.message,
+        recordId: newContactMessage._id.toString(),
+      });
+      emailSent = delivery.sent;
+      emailError = delivery.error;
+      if (!delivery.sent) {
+        console.error(`[Contact Support] SMTP delivery to ${supportInbox} failed:`, delivery.error);
+      }
+    }
+
+    console.log(
+      `[Contact Support] New message received from ${newContactMessage.email}: "${newContactMessage.subject}" (emailSent=${emailSent})`
+    );
+
+    if (isSmtpConfigured() && !emailSent) {
+      return NextResponse.json(
+        {
+          error:
+            emailError ||
+            "Your message was saved, but email notification to FocusDesk support failed.",
+          saved: true,
+          id: newContactMessage._id.toString(),
+        },
+        { status: 500 }
+      );
+    }
 
     return NextResponse.json({
       success: true,
+      emailSent,
       message: "Thank you for reaching out! We have received your message and will respond to your email as soon as possible.",
       id: newContactMessage._id.toString(),
     });

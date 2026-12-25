@@ -181,14 +181,14 @@ export default function UnifiedMediaController() {
   if (!currentTrack) return null;
 
   const positionClasses = isFullscreen
-    ? "left-3 right-3 sm:left-5 sm:right-auto"
+    ? "z-[60] left-3 right-3 sm:left-5 sm:right-auto"
     : sidebarCollapsed
-    ? "left-3 right-3 sm:left-5 sm:right-auto lg:left-[6.25rem]"
-    : "left-3 right-3 sm:left-5 sm:right-auto lg:left-[17.25rem]";
+    ? "z-30 left-3 right-3 sm:left-5 sm:right-auto lg:left-[6.25rem]"
+    : "z-30 left-3 right-3 sm:left-5 sm:right-auto lg:left-[17.25rem]";
 
   return (
     <div
-      className={`fixed bottom-3 sm:bottom-5 z-30 w-auto sm:w-[360px] max-w-[calc(100vw-1.5rem)] transition-all duration-300 animate-fade-in ${positionClasses}`}
+      className={`fixed bottom-3 sm:bottom-5 print:hidden w-auto sm:w-[360px] max-w-[calc(100vw-1.5rem)] transition-all duration-300 animate-fade-in ${positionClasses}`}
     >
       {isAudio && (
         <audio
@@ -333,7 +333,7 @@ export default function UnifiedMediaController() {
 
           <Link
             href="/music"
-            className="p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-white/[0.06] transition-colors"
+            className="hidden sm:inline-flex p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-white/[0.06] transition-colors"
             title="Open Music Hub"
           >
             <ExternalLink className="w-3.5 h-3.5" />

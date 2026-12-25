@@ -105,11 +105,11 @@ export default function WinterThemeControl() {
       </button>
 
       {isOpen && (
-        <div className="fixed sm:absolute right-3 sm:right-0 top-16 sm:top-12 w-72 p-4 rounded-2xl bg-[#0a0a0a]/95 backdrop-blur-xl border border-neutral-800 shadow-2xl z-50 animate-fade-in text-white space-y-3">
-          <div className="flex items-center justify-between border-b border-neutral-800 pb-2.5">
+        <div className="fixed sm:absolute right-3 sm:right-0 top-16 sm:top-11 w-64 max-w-[calc(100vw-1.5rem)] p-3.5 rounded-2xl bg-[#0a0a0d]/95 backdrop-blur-xl border border-white/[0.1] shadow-2xl z-50 animate-fade-in text-white space-y-2.5">
+          <div className="flex items-center justify-between border-b border-white/[0.08] pb-2">
             <span className="text-xs font-semibold tracking-wide text-neutral-200 flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-              New Year &amp; Winter
+              Seasonal Effects
             </span>
             <span
               className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${

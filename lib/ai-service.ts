@@ -94,6 +94,46 @@ export interface AnalyticsInsight {
   weeklyAdvice: string;
 }
 
+export interface GradedQuestionEvaluation {
+  questionNumber: string;
+  questionText: string;
+  topic: string;
+  awardedMarks: number;
+  maxMarks: number;
+  status: "full" | "partial" | "incorrect" | "unattempted";
+  transcribedAnswer: string;
+  mistakesFound: string[];
+  expectedKeyPoints: string[];
+  improvementTip: string;
+}
+
+export interface TopicStrengthItem {
+  topic: string;
+  masteryPct: number;
+  reason: string;
+}
+
+export interface TopicWeaknessItem {
+  topic: string;
+  masteryPct: number;
+  gapSummary: string;
+  actionPlan: string;
+}
+
+export interface GradedAnswerEvaluation {
+  examTitle: string;
+  subject: string;
+  totalAwarded: number;
+  totalMax: number;
+  percentage: number;
+  letterGrade: string;
+  overallFeedback: string;
+  questions: GradedQuestionEvaluation[];
+  strongTopics: TopicStrengthItem[];
+  weakTopics: TopicWeaknessItem[];
+  improvementPlan: string[];
+}
+
 /**
  * Format image or audio base64 into Gemini Part with strict canonical Base64 encoding
  */

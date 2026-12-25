@@ -6,6 +6,7 @@ export type NoteBlockType =
   | "p"
   | "todo"
   | "bullet"
+  | "toggle"
   | "callout"
   | "code"
   | "quote"
@@ -15,6 +16,7 @@ export interface INoteBlock {
   id: string;
   type: NoteBlockType;
   content: string;
+  details?: string;
   checked?: boolean;
 }
 
@@ -34,10 +36,11 @@ const NoteBlockSchema = new Schema<INoteBlock>(
     id: { type: String, required: true },
     type: {
       type: String,
-      enum: ["h1", "h2", "p", "todo", "bullet", "callout", "code", "quote", "divider"],
+      enum: ["h1", "h2", "p", "todo", "bullet", "toggle", "callout", "code", "quote", "divider"],
       default: "p",
     },
     content: { type: String, default: "" },
+    details: { type: String, default: "" },
     checked: { type: Boolean, default: false },
   },
   { _id: false }

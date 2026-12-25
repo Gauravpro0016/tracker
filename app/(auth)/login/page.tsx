@@ -108,8 +108,12 @@ function LoginForm() {
                 Password
               </label>
               <Link
-                href="/forgot-password"
-                className="text-[11px] text-neutral-400 hover:text-white transition-colors"
+                href={
+                  email.trim()
+                    ? `/forgot-password?email=${encodeURIComponent(email.trim())}`
+                    : "/forgot-password"
+                }
+                className="text-[11px] font-medium text-neutral-400 hover:text-white underline underline-offset-2 transition-colors"
               >
                 Forgot password?
               </Link>

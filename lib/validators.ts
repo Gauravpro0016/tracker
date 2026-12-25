@@ -76,7 +76,7 @@ export const settingsSchema = z.object({
   }),
   sound: z.object({
     enabled: z.boolean().default(true),
-    soundType: z.enum(["bell", "digital", "chime", "marimba"]).default("bell"),
+    soundType: z.enum(["bell", "digital", "chime", "marimba", "zenGong", "classicAlarm", "custom"]).default("bell"),
     volume: z.number().min(0).max(1).default(0.7),
   }),
   dailyMinimumMinutes: z.number().min(1).max(1440).default(15),
@@ -86,7 +86,10 @@ export const createSessionSchema = z.object({
   subjectId: z.string().nullable().optional(),
   task: z.string().max(200).default(""),
   mode: z.enum(["stopwatch", "countdown", "pomodoro"]).default("stopwatch"),
-  durationSeconds: z.number().min(1, "Session duration must be at least 1 second"),
+  durationSeconds: z
+    .number()
+    .min(1, "Session duration must be at least 1 second")
+    .max(86400, "Single session cannot exceed 24 hours"),
   startedAt: z.string().or(z.date()),
   endedAt: z.string().or(z.date()),
   notes: z.string().max(1000).optional(),
@@ -96,7 +99,10 @@ export const manualSessionSchema = z.object({
   subjectId: z.string().nullable().optional(),
   task: z.string().max(200).default("Manual Session"),
   mode: z.enum(["stopwatch", "countdown", "pomodoro"]).default("stopwatch"),
-  durationSeconds: z.number().min(60, "Duration must be at least 1 minute"),
+  durationSeconds: z
+    .number()
+    .min(60, "Duration must be at least 1 minute")
+    .max(86400, "Single session cannot exceed 24 hours"),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date must be YYYY-MM-DD"),
   notes: z.string().max(1000).optional(),
 });

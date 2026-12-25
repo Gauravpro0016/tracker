@@ -6,6 +6,9 @@ import StudySession from "@/models/StudySession";
 import Subject from "@/models/Subject";
 import { createSessionSchema } from "@/lib/validators";
 import { syncUserAchievementCredits } from "@/lib/credits";
+import { enforceRateLimit, rateLimitResponse } from "@/lib/rate-limit";
+import { invalidateCachePrefix } from "@/lib/server-cache";
+import { isValidObjectId } from "@/lib/security";
 
 export const dynamic = "force-dynamic";
 
@@ -18,15 +21,17 @@ export async function GET(req: NextRequest) {
     }
 
     const { searchParams } = new URL(req.url);
-    const limit = parseInt(searchParams.get("limit") || "50", 10);
-    const page = parseInt(searchParams.get("page") || "1", 10);
+    const parsedLimit = parseInt(searchParams.get("limit") || "50", 10);
+    const parsedPage = parseInt(searchParams.get("page") || "1", 10);
+    const limit = Number.isNaN(parsedLimit) ? 50 : Math.max(1, Math.min(100, parsedLimit));
+    const page = Number.isNaN(parsedPage) ? 1 : Math.max(1, parsedPage);
     const subjectId = searchParams.get("subjectId");
 
     void Subject;
     await connectToDatabase();
 
     const query: any = { userId: user._id.toString() };
-    if (subjectId) {
+    if (subjectId && isValidObjectId(subjectId)) {
       query.subjectId = subjectId;
     }
 
@@ -34,7 +39,8 @@ export async function GET(req: NextRequest) {
       .sort({ startedAt: -1 })
       .skip((page - 1) * limit)
       .limit(limit)
-      .populate("subjectId", "name color icon");
+      .populate("subjectId", "name color icon")
+      .lean();
 
     return NextResponse.json(sessions);
   } catch (error: any) {
@@ -45,6 +51,13 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    const rate = enforceRateLimit(req, {
+      keyPrefix: "sessions:post",
+      limit: 40,
+      windowMs: 60 * 1000,
+    });
+    if (!rate.allowed) return rateLimitResponse(rate);
+
     const session = await auth();
     const user = await getAuthenticatedUser(session);
     if (!user) {
@@ -60,17 +73,28 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const startedAtDate = new Date(parsed.data.startedAt);
+    const endedAtDate = new Date(parsed.data.endedAt);
+    if (Number.isNaN(startedAtDate.getTime()) || Number.isNaN(endedAtDate.getTime())) {
+      return NextResponse.json({ error: "Invalid session start or end timestamp" }, { status: 400 });
+    }
+
+    const validSubjectId =
+      parsed.data.subjectId && isValidObjectId(parsed.data.subjectId)
+        ? parsed.data.subjectId
+        : null;
+
     void Subject;
     await connectToDatabase();
 
     const newSession = await StudySession.create({
       userId: user._id.toString(),
-      subjectId: parsed.data.subjectId || null,
+      subjectId: validSubjectId,
       task: parsed.data.task,
       mode: parsed.data.mode,
       durationSeconds: parsed.data.durationSeconds,
-      startedAt: new Date(parsed.data.startedAt),
-      endedAt: new Date(parsed.data.endedAt),
+      startedAt: startedAtDate,
+      endedAt: endedAtDate,
       notes: parsed.data.notes || "",
     });
 
@@ -91,6 +115,7 @@ export async function POST(req: NextRequest) {
     }
 
     const sessionObj = populated ? populated.toObject() : newSession.toObject();
+    invalidateCachePrefix("leaderboard:");
     return NextResponse.json(
       {
         ...sessionObj,

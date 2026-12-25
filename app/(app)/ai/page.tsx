@@ -38,6 +38,7 @@ import {
   Coins,
   Award,
   Gift,
+  FileCheck2,
 } from "lucide-react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
@@ -286,6 +287,8 @@ export default function AIPage() {
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
+  const hasTranscribedRef = useRef(false);
+  const isStoppingRef = useRef(false);
   const chatBottomRef = useRef<HTMLDivElement>(null);
 
   // Audio wave visualizer bar refs for GSAP animation
@@ -317,6 +320,7 @@ export default function AIPage() {
   // UNIVERSAL DUAL-ENGINE MICROPHONE RECORDING HANDLER
   // -------------------------------------------------------------
   const stopAllRecording = () => {
+    isStoppingRef.current = true;
     if (recognitionRef.current) {
       try {
         recognitionRef.current.stop();
@@ -340,12 +344,25 @@ export default function AIPage() {
     setMicStatusMsg("");
   };
 
+  useEffect(() => {
+    return () => {
+      stopAllRecording();
+    };
+  }, []);
+
   const toggleRecording = async () => {
     if (isRecording) {
       stopAllRecording();
       return;
     }
 
+    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+      toast.error("Microphone recording is not supported in this browser.");
+      return;
+    }
+
+    isStoppingRef.current = false;
+    hasTranscribedRef.current = false;
     setMicStatusMsg("Requesting microphone permission...");
 
     // 1. Explicitly request microphone stream from user
@@ -355,8 +372,8 @@ export default function AIPage() {
       mediaStreamRef.current = stream;
     } catch (err: any) {
       console.warn("Microphone access error:", err);
-      alert(
-        "Microphone permission was not granted. Please check your browser's address bar (click the lock or camera/mic icon) and set Microphone to 'Allow'."
+      toast.error(
+        "Microphone permission denied. Please allow microphone access in your browser settings."
       );
       setMicStatusMsg("");
       setIsRecording(false);
@@ -369,8 +386,6 @@ export default function AIPage() {
     // 2. Try Web Speech API SpeechRecognition
     const SpeechRecognition =
       (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-
-    let speechRecognitionStarted = false;
 
     if (SpeechRecognition) {
       try {
@@ -392,7 +407,8 @@ export default function AIPage() {
             }
           }
 
-          if (finalTranscript) {
+          if (finalTranscript.trim()) {
+            hasTranscribedRef.current = true;
             setCoachInput((prev) => (prev ? `${prev} ${finalTranscript.trim()}` : finalTranscript.trim()));
           }
           setInterimTranscript(currentInterim);
@@ -401,24 +417,25 @@ export default function AIPage() {
         recognition.onerror = (e: any) => {
           console.warn("Speech recognition notice:", e.error);
           if (e.error === "not-allowed") {
-            alert("Microphone permission was blocked. Please allow mic access in your browser settings.");
+            toast.error("Microphone permission was blocked. Please allow mic access in browser settings.");
             stopAllRecording();
           }
         };
 
         recognition.onend = () => {
-          // If stopped intentionally, do not restart
+          if (!isStoppingRef.current) {
+            stopAllRecording();
+          }
         };
 
         recognition.start();
         recognitionRef.current = recognition;
-        speechRecognitionStarted = true;
       } catch (recErr) {
         console.warn("SpeechRecognition failed, falling back to MediaRecorder:", recErr);
       }
     }
 
-    // 3. Fallback or parallel MediaRecorder capture (produces voice blob for Gemini audio reasoning)
+    // 3. Fallback MediaRecorder capture (produces voice blob only if SpeechRecognition did not transcribe)
     try {
       audioChunksRef.current = [];
       const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
@@ -435,12 +452,11 @@ export default function AIPage() {
       };
 
       recorder.onstop = () => {
-        if (audioChunksRef.current.length > 0) {
+        if (!hasTranscribedRef.current && audioChunksRef.current.length > 0) {
           const audioBlob = new Blob(audioChunksRef.current, { type: mimeType });
           const reader = new FileReader();
           reader.onloadend = () => {
             const base64Audio = reader.result as string;
-            // If SpeechRecognition did not transcribe any text, attach audio directly
             setAttachedAudio({
               base64: base64Audio,
               mimeType,
@@ -713,7 +729,7 @@ export default function AIPage() {
       }
     } catch (err) {
       console.error(err);
-      alert("Failed to generate plan. Please try again.");
+      toast.error("Failed to generate plan. Please try again.");
     } finally {
       setPlannerLoading(false);
     }
@@ -738,11 +754,23 @@ export default function AIPage() {
           }),
         });
         const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || "Error syncing to study planner.");
+        }
         if (data.savedToDb) {
           setPlanSynced(true);
+          queryClient.invalidateQueries({ queryKey: ["planner"] });
+          toast.success("Study blocks synced to your Planner!");
         }
       } else {
-        const existing = JSON.parse(localStorage.getItem("focusdesk-guest-planner") || "[]");
+        const raw = localStorage.getItem("focusdesk-guest-planner");
+        const parsed = raw ? JSON.parse(raw) : { items: [], exams: [] };
+        const existingItems = Array.isArray(parsed)
+          ? parsed
+          : Array.isArray(parsed?.items)
+          ? parsed.items
+          : [];
+        const existingExams = Array.isArray(parsed?.exams) ? parsed.exams : [];
         const newItems = (planToSync.studyBlocks || []).map((b: any, idx: number) => ({
           _id: `guest_ai_${Date.now()}_${idx}`,
           title: b.title,
@@ -751,17 +779,20 @@ export default function AIPage() {
           endTime: b.endTime,
           priority: b.priority || "medium",
           status: "pending",
+          recurring: "none",
           notes: b.notes || "",
         }));
         localStorage.setItem(
           "focusdesk-guest-planner",
-          JSON.stringify([...existing, ...newItems])
+          JSON.stringify({ items: [...existingItems, ...newItems], exams: existingExams })
         );
+        queryClient.invalidateQueries({ queryKey: ["planner"] });
         setPlanSynced(true);
+        toast.success(`Added ${newItems.length} study blocks to your Planner!`);
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error("Sync error:", err);
-      alert("Error syncing to study planner.");
+      toast.error(err?.message || "Error syncing to study planner.");
     } finally {
       setSyncLoading(false);
     }
@@ -818,7 +849,7 @@ export default function AIPage() {
       }
     } catch (err) {
       console.error(err);
-      alert("Failed to generate quiz.");
+      toast.error("Failed to generate quiz.");
     } finally {
       setQuizLoading(false);
     }
@@ -1046,6 +1077,14 @@ export default function AIPage() {
           <span className="whitespace-nowrap">AI Analytics</span>
         </button>
 
+        <Link
+          href="/grader"
+          className="flex items-center gap-2 px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-medium transition-all shrink-0 text-emerald-300 hover:text-white hover:bg-emerald-500/10 border border-emerald-500/25"
+        >
+          <FileCheck2 className="w-4 h-4 shrink-0" />
+          <span className="whitespace-nowrap">Answer Grader (PDF)</span>
+        </Link>
+
         <button
           onClick={() => setActiveTab("history")}
           className={`flex items-center gap-2 px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-medium transition-all shrink-0 sm:ml-auto ${
@@ -1148,7 +1187,7 @@ export default function AIPage() {
                                 e.stopPropagation();
                                 deleteHistoryItem(sessionItem._id || sessionItem.id!);
                               }}
-                              className="opacity-0 group-hover:opacity-100 p-1 text-neutral-400 hover:text-rose-400 transition-opacity"
+                              className="opacity-70 sm:opacity-0 sm:group-hover:opacity-100 p-1 text-neutral-400 hover:text-rose-400 transition-opacity shrink-0"
                               title="Delete this chat"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -1186,7 +1225,7 @@ export default function AIPage() {
                       )}
 
                       <div
-                        className={`max-w-[88%] sm:max-w-[80%] rounded-2xl px-3.5 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm leading-relaxed space-y-2.5 ${
+                        className={`min-w-0 break-words max-w-[88%] sm:max-w-[80%] rounded-2xl px-3.5 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm leading-relaxed space-y-2.5 ${
                           isBot
                             ? "bg-neutral-900/90 text-neutral-200 border border-neutral-800 shadow-sm"
                             : "bg-neutral-800/90 border border-neutral-700/80 text-white font-normal ml-auto shadow-sm"
@@ -2135,7 +2174,7 @@ export default function AIPage() {
 
                           <button
                             onClick={() => deleteHistoryItem(itemId)}
-                            className="opacity-0 group-hover:opacity-100 text-neutral-500 hover:text-rose-400 p-1 transition-opacity"
+                            className="opacity-70 sm:opacity-0 sm:group-hover:opacity-100 text-neutral-500 hover:text-rose-400 p-1 transition-opacity shrink-0"
                             title="Delete record"
                           >
                             <Trash2 className="w-3.5 h-3.5" />

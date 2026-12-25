@@ -14,7 +14,8 @@ import { generateUniqueReferralCode, applyReferralCode, REWARDS } from "@/lib/cr
 async function readPendingReferralCookie(): Promise<string> {
   try {
     const cookieStore = await cookies();
-    return cookieStore.get("focusdesk_ref")?.value?.trim() || "";
+    const raw = cookieStore.get("focusdesk_ref")?.value?.trim().toUpperCase() || "";
+    return /^[A-Z0-9_-]{3,32}$/.test(raw) ? raw : "";
   } catch {
     return "";
   }
@@ -77,19 +78,26 @@ export const authConfig: NextAuthConfig = {
         password: { label: "Password", type: "password" },
       },
       async authorize(credentials) {
-        if (!credentials?.email || !credentials?.password) {
+        if (
+          typeof credentials?.email !== "string" ||
+          typeof credentials?.password !== "string"
+        ) {
+          return null;
+        }
+        const cleanEmail = credentials.email.trim().toLowerCase();
+        if (!cleanEmail || cleanEmail.length > 254 || !credentials.password) {
           return null;
         }
 
         try {
           await connectToDatabase();
-          const user = await User.findOne({ email: (credentials.email as string).toLowerCase() }).select("+passwordHash");
+          const user = await User.findOne({ email: cleanEmail }).select("+passwordHash");
 
           if (!user || !user.passwordHash) {
             return null;
           }
 
-          const isMatch = await bcrypt.compare(credentials.password as string, user.passwordHash);
+          const isMatch = await bcrypt.compare(credentials.password, user.passwordHash);
           if (!isMatch) {
             return null;
           }
@@ -124,6 +132,45 @@ export const authConfig: NextAuthConfig = {
   session: {
     strategy: "jwt",
     maxAge: 30 * 24 * 60 * 60, // 30 days
+  },
+  useSecureCookies: process.env.NODE_ENV === "production",
+  cookies: {
+    sessionToken: {
+      name:
+        process.env.NODE_ENV === "production"
+          ? "__Secure-authjs.session-token"
+          : "authjs.session-token",
+      options: {
+        httpOnly: true,
+        sameSite: "lax",
+        path: "/",
+        secure: process.env.NODE_ENV === "production",
+      },
+    },
+    callbackUrl: {
+      name:
+        process.env.NODE_ENV === "production"
+          ? "__Secure-authjs.callback-url"
+          : "authjs.callback-url",
+      options: {
+        httpOnly: true,
+        sameSite: "lax",
+        path: "/",
+        secure: process.env.NODE_ENV === "production",
+      },
+    },
+    csrfToken: {
+      name:
+        process.env.NODE_ENV === "production"
+          ? "__Host-authjs.csrf-token"
+          : "authjs.csrf-token",
+      options: {
+        httpOnly: true,
+        sameSite: "lax",
+        path: "/",
+        secure: process.env.NODE_ENV === "production",
+      },
+    },
   },
   callbacks: {
     async signIn({ user, account }) {

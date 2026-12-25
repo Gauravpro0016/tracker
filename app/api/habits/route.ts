@@ -5,6 +5,7 @@ import connectToDatabase from "@/lib/mongodb";
 import Habit from "@/models/Habit";
 import HabitLog from "@/models/HabitLog";
 import { habitSchema, habitLogSchema } from "@/lib/validators";
+import { isValidObjectId } from "@/lib/security";
 
 export const dynamic = "force-dynamic";
 
@@ -55,6 +56,18 @@ export async function POST(req: NextRequest) {
       if (!parsed.success) {
         const errorMsg = parsed.error.errors[0]?.message || "Validation error";
         return NextResponse.json({ error: errorMsg, details: parsed.error.format() }, { status: 400 });
+      }
+
+      if (!isValidObjectId(parsed.data.habitId)) {
+        return NextResponse.json({ error: "Invalid habit ID" }, { status: 400 });
+      }
+
+      const ownsHabit = await Habit.exists({
+        _id: parsed.data.habitId,
+        userId: user._id.toString(),
+      });
+      if (!ownsHabit) {
+        return NextResponse.json({ error: "Habit not found" }, { status: 404 });
       }
 
       const log = await HabitLog.findOneAndUpdate(

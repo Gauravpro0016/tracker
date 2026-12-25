@@ -44,12 +44,16 @@ export async function connectToDatabase(): Promise<typeof mongoose> {
   if (!cached.promise) {
     const opts = {
       bufferCommands: false,
-      maxPoolSize: 10,
+      maxPoolSize: 50,
+      minPoolSize: 5,
+      maxIdleTimeMS: 30000,
+      connectTimeoutMS: 10000,
       serverSelectionTimeoutMS: 5000,
       socketTimeoutMS: 45000,
       autoIndex: process.env.NODE_ENV !== "production",
     };
 
+    mongoose.set("sanitizeFilter", true);
     cached.promise = mongoose.connect(MONGODB_URI, opts).then((mongooseInstance) => {
       return mongooseInstance;
     });

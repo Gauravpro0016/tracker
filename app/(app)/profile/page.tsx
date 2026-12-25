@@ -26,6 +26,7 @@ import {
   Coins,
   Gift,
   Rocket,
+  KeyRound,
 } from "lucide-react";
 import { toast } from "sonner";
 import { formatTime } from "@/lib/utils";
@@ -63,6 +64,36 @@ function ProfileContent() {
   // Password state
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
+  const [sendingResetLink, setSendingResetLink] = useState(false);
+  const [resetEmailSentSuccess, setResetEmailSentSuccess] = useState(false);
+
+  const handleSendForgotReset = async () => {
+    const email = session?.user?.email;
+    if (!email) {
+      toast.error("No account email found.");
+      return;
+    }
+    setSendingResetLink(true);
+    try {
+      const res = await fetch("/api/auth/forgot-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to send reset email");
+      if (data.emailSent) {
+        setResetEmailSentSuccess(true);
+        toast.success(`Password reset link sent to ${email}!`);
+      } else {
+        toast.info("Reset link generated (check SMTP settings).");
+      }
+    } catch (err: any) {
+      toast.error(err.message || "Could not send password reset link");
+    } finally {
+      setSendingResetLink(false);
+    }
+  };
 
   // Delete account confirmation
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -381,7 +412,13 @@ function ProfileContent() {
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <Link
+              href="/forgot-password"
+              className="px-3.5 py-2 rounded-xl bg-neutral-900/70 hover:bg-neutral-800 border border-neutral-800 text-xs font-medium text-neutral-300 hover:text-white transition-colors"
+            >
+              Forgot Password?
+            </Link>
             <Link
               href="/login"
               className="px-4 py-2 rounded-xl bg-neutral-900 hover:bg-neutral-800 border border-neutral-700 text-xs font-semibold text-white transition-colors"
@@ -435,7 +472,7 @@ function ProfileContent() {
               </span>
             </div>
             <div className="text-center px-3">
-              <span className="text-xl font-bold font-mono text-amber-400 block flex items-center justify-center gap-1">
+              <span className="text-xl font-bold font-mono text-amber-400 flex items-center justify-center gap-1">
                 <Flame className="w-4 h-4 fill-amber-500" />
                 {currentStreak}d
               </span>
@@ -575,7 +612,7 @@ function ProfileContent() {
             </span>
           </div>
           <div className="text-center px-2">
-            <span className="text-xl font-bold font-mono text-violet-300 block flex items-center justify-center gap-1">
+            <span className="text-xl font-bold font-mono text-violet-300 flex items-center justify-center gap-1">
               <Coins className="w-4 h-4 text-amber-400" />
               {aiCredits}
             </span>
@@ -634,83 +671,133 @@ function ProfileContent() {
 
       {/* Tab 1: Profile Form */}
       {activeTab === "profile" && (
-        <form
-          onSubmit={handleProfileSubmit}
-          className="p-6 rounded-3xl bg-neutral-950/70 border border-neutral-800 backdrop-blur-md shadow-xl space-y-4 max-w-2xl"
-        >
-          <div>
-            <label className="text-xs text-neutral-400 block mb-1 font-medium">Full Name</label>
-            <input
-              type="text"
-              required
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="w-full px-3.5 py-2.5 bg-neutral-900 border border-neutral-800 rounded-xl text-xs sm:text-sm text-white focus:outline-none focus:border-white"
-            />
-          </div>
-
-          <div>
-            <label className="text-xs text-neutral-400 block mb-1 font-medium">Bio</label>
-            <textarea
-              rows={3}
-              value={bio}
-              onChange={(e) => setBio(e.target.value)}
-              placeholder="A few words about your studies, major, or goals..."
-              className="w-full px-3.5 py-2.5 bg-neutral-900 border border-neutral-800 rounded-xl text-xs sm:text-sm text-white focus:outline-none focus:border-white placeholder-neutral-500 resize-none"
-            />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="space-y-6 max-w-2xl">
+          <form
+            onSubmit={handleProfileSubmit}
+            className="p-6 rounded-3xl bg-neutral-950/70 border border-neutral-800 backdrop-blur-md shadow-xl space-y-4"
+          >
             <div>
-              <label className="text-xs text-neutral-400 block mb-1 font-medium">
-                Timezone (for streak reset)
-              </label>
+              <label className="text-xs text-neutral-400 block mb-1 font-medium">Full Name</label>
               <input
                 type="text"
-                value={timezone}
-                onChange={(e) => setTimezone(e.target.value)}
-                placeholder="e.g. Asia/Kolkata or UTC"
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
                 className="w-full px-3.5 py-2.5 bg-neutral-900 border border-neutral-800 rounded-xl text-xs sm:text-sm text-white focus:outline-none focus:border-white"
               />
             </div>
 
             <div>
+              <label className="text-xs text-neutral-400 block mb-1 font-medium">Bio</label>
+              <textarea
+                rows={3}
+                value={bio}
+                onChange={(e) => setBio(e.target.value)}
+                placeholder="A few words about your studies, major, or goals..."
+                className="w-full px-3.5 py-2.5 bg-neutral-900 border border-neutral-800 rounded-xl text-xs sm:text-sm text-white focus:outline-none focus:border-white placeholder-neutral-500 resize-none"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="text-xs text-neutral-400 block mb-1 font-medium">
+                  Timezone (for streak reset)
+                </label>
+                <input
+                  type="text"
+                  value={timezone}
+                  onChange={(e) => setTimezone(e.target.value)}
+                  placeholder="e.g. Asia/Kolkata or UTC"
+                  className="w-full px-3.5 py-2.5 bg-neutral-900 border border-neutral-800 rounded-xl text-xs sm:text-sm text-white focus:outline-none focus:border-white"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs text-neutral-400 block mb-1 font-medium">
+                  Education / University
+                </label>
+                <input
+                  type="text"
+                  value={educationLevel}
+                  onChange={(e) => setEducationLevel(e.target.value)}
+                  placeholder="e.g. Computer Science B.S."
+                  className="w-full px-3.5 py-2.5 bg-neutral-900 border border-neutral-800 rounded-xl text-xs sm:text-sm text-white focus:outline-none focus:border-white"
+                />
+              </div>
+            </div>
+
+            <div>
               <label className="text-xs text-neutral-400 block mb-1 font-medium">
-                Education / University
+                Target Exam / Certification
               </label>
               <input
                 type="text"
-                value={educationLevel}
-                onChange={(e) => setEducationLevel(e.target.value)}
-                placeholder="e.g. Computer Science B.S."
+                value={targetExam}
+                onChange={(e) => setTargetExam(e.target.value)}
+                placeholder="e.g. GRE, USMLE, CFA Level 1, Finals"
                 className="w-full px-3.5 py-2.5 bg-neutral-900 border border-neutral-800 rounded-xl text-xs sm:text-sm text-white focus:outline-none focus:border-white"
               />
             </div>
-          </div>
 
-          <div>
-            <label className="text-xs text-neutral-400 block mb-1 font-medium">
-              Target Exam / Certification
-            </label>
-            <input
-              type="text"
-              value={targetExam}
-              onChange={(e) => setTargetExam(e.target.value)}
-              placeholder="e.g. GRE, USMLE, CFA Level 1, Finals"
-              className="w-full px-3.5 py-2.5 bg-neutral-900 border border-neutral-800 rounded-xl text-xs sm:text-sm text-white focus:outline-none focus:border-white"
-            />
-          </div>
+            <div className="pt-3 border-t border-neutral-800 flex flex-wrap items-center justify-between gap-3">
+              <button
+                type="button"
+                onClick={() => setActiveTab("security")}
+                className="text-xs text-neutral-400 hover:text-white flex items-center gap-1.5 transition-colors"
+              >
+                <KeyRound className="w-3.5 h-3.5" />
+                <span>Forgot or change password?</span>
+              </button>
 
-          <div className="pt-3 border-t border-neutral-800 flex justify-end">
-            <button
-              type="submit"
-              disabled={updateProfileMutation.isPending}
-              className="px-6 py-2.5 bg-white text-black font-bold text-xs rounded-xl hover:bg-neutral-200 transition-colors shadow"
-            >
-              Save Profile
-            </button>
+              <button
+                type="submit"
+                disabled={updateProfileMutation.isPending}
+                className="px-6 py-2.5 bg-white text-black font-bold text-xs rounded-xl hover:bg-neutral-200 transition-colors shadow"
+              >
+                Save Profile
+              </button>
+            </div>
+          </form>
+
+          {/* Account Email & Quick Password Recovery in Profile */}
+          <div className="p-5 sm:p-6 rounded-3xl bg-neutral-950/70 border border-neutral-800 backdrop-blur-md shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                <Mail className="w-4 h-4 text-neutral-400" />
+                <span>Account &amp; Forgot Password</span>
+              </h3>
+              <p className="text-xs text-neutral-400">
+                Signed in as <strong className="text-neutral-200">{session.user?.email}</strong>. Need to reset or forgot your password?
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={handleSendForgotReset}
+                disabled={sendingResetLink}
+                className="px-4 py-2 rounded-xl bg-neutral-900 hover:bg-neutral-800 border border-neutral-700 text-xs font-semibold text-white flex items-center gap-1.5 transition-colors disabled:opacity-50"
+              >
+                {sendingResetLink ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <KeyRound className="w-3.5 h-3.5 text-amber-400" />
+                )}
+                <span>Send Reset Email</span>
+              </button>
+              <Link
+                href={
+                  session.user?.email
+                    ? `/forgot-password?email=${encodeURIComponent(session.user.email)}`
+                    : "/forgot-password"
+                }
+                className="px-3.5 py-2 rounded-xl border border-neutral-800 hover:border-neutral-700 text-xs font-medium text-neutral-300 hover:text-white transition-colors"
+              >
+                Forgot Page
+              </Link>
+            </div>
           </div>
-        </form>
+        </div>
       )}
 
       {/* Tab 2: Achievements & Badges */}
@@ -734,7 +821,17 @@ function ProfileContent() {
             </h3>
 
             <div>
-              <label className="text-xs text-neutral-400 block mb-1">Current Password</label>
+              <div className="flex items-center justify-between mb-1">
+                <label className="text-xs text-neutral-400">Current Password</label>
+                <button
+                  type="button"
+                  onClick={handleSendForgotReset}
+                  disabled={sendingResetLink}
+                  className="text-[11px] font-medium text-neutral-400 hover:text-white underline underline-offset-2 transition-colors disabled:opacity-50"
+                >
+                  Forgot current password?
+                </button>
+              </div>
               <input
                 type="password"
                 required
@@ -756,7 +853,19 @@ function ProfileContent() {
               />
             </div>
 
-            <div className="pt-2 flex justify-end">
+            <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
+              <Link
+                href={
+                  session.user?.email
+                    ? `/forgot-password?email=${encodeURIComponent(session.user.email)}`
+                    : "/forgot-password"
+                }
+                className="text-xs text-neutral-400 hover:text-white flex items-center gap-1.5 transition-colors"
+              >
+                <KeyRound className="w-3.5 h-3.5" />
+                <span>Open Forgot Password page</span>
+              </Link>
+
               <button
                 type="submit"
                 disabled={changePasswordMutation.isPending}
@@ -766,6 +875,44 @@ function ProfileContent() {
               </button>
             </div>
           </form>
+
+          {/* Forgot Password / Reset via Email Card */}
+          <div className="p-6 rounded-3xl bg-neutral-950/70 border border-neutral-800 backdrop-blur-md shadow-xl space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                  <KeyRound className="w-4 h-4 text-amber-400" />
+                  <span>Forgot Password? Reset via Email</span>
+                </h3>
+                <p className="text-xs text-neutral-400 mt-1">
+                  Can&apos;t remember your current password or signed up with Google? Send a secure 1-hour reset link to{" "}
+                  <strong className="text-neutral-200">{session.user?.email}</strong>.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleSendForgotReset}
+                disabled={sendingResetLink}
+                className="px-4 py-2.5 rounded-xl bg-white hover:bg-neutral-200 text-black font-bold text-xs flex items-center justify-center gap-2 transition-colors shrink-0 disabled:opacity-50"
+              >
+                {sendingResetLink ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Mail className="w-3.5 h-3.5" />
+                )}
+                <span>Send Reset Link</span>
+              </button>
+            </div>
+
+            {resetEmailSentSuccess && (
+              <div className="p-3 rounded-xl bg-emerald-950/30 border border-emerald-800/40 flex items-center gap-2 text-xs text-emerald-300">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <span>
+                  Password reset link sent to <strong>{session.user?.email}</strong>. Check your inbox or spam folder.
+                </span>
+              </div>
+            )}
+          </div>
 
           {/* Delete Account Danger Zone */}
           <div className="p-6 rounded-3xl bg-rose-950/20 border border-rose-900/30 backdrop-blur-md">

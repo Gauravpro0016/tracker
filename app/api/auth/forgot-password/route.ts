@@ -4,12 +4,35 @@ import connectToDatabase from "@/lib/mongodb";
 import User from "@/models/User";
 import { forgotPasswordSchema } from "@/lib/validators";
 import { isSmtpConfigured, sendPasswordResetEmail } from "@/lib/mailer";
+import {
+  enforceRateLimit,
+  rateLimitResponse,
+  isHoneypotTriggered,
+} from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
+    const rate = enforceRateLimit(req, {
+      keyPrefix: "auth:forgot",
+      limit: 5,
+      windowMs: 15 * 60 * 1000,
+    });
+    if (!rate.allowed) {
+      return rateLimitResponse(rate, "Too many reset requests. Please try again later.");
+    }
+
+    const body = await req.json().catch(() => ({}));
+    if (isHoneypotTriggered(body)) {
+      return NextResponse.json({
+        success: true,
+        emailSent: false,
+        message:
+          "If an account with that email exists, a password reset link has been sent to your email address.",
+      });
+    }
+
     const parsed = forgotPasswordSchema.safeParse(body);
 
     if (!parsed.success) {
@@ -36,16 +59,17 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // Generate random 64-char hex token
+    // Generate random 64-char hex token and store only its SHA-256 hash in MongoDB
     const resetToken = crypto.randomBytes(32).toString("hex");
+    const tokenHash = crypto.createHash("sha256").update(resetToken).digest("hex");
     const expires = new Date(Date.now() + 60 * 60 * 1000); // 1 hour validity
 
-    user.resetPasswordToken = resetToken;
+    user.resetPasswordToken = tokenHash;
     user.resetPasswordExpires = expires;
     await user.save();
 
-    const origin =
-      req.nextUrl.origin || process.env.NEXTAUTH_URL || "http://localhost:3000";
+    const configuredBase = (process.env.NEXTAUTH_URL || "").trim().replace(/\/+$/, "");
+    const origin = configuredBase || req.nextUrl.origin || "http://localhost:3000";
     const resetUrl = `${origin}/reset-password?token=${resetToken}`;
 
     if (smtpConfigured) {
@@ -80,9 +104,7 @@ export async function POST(req: NextRequest) {
     }
 
     // SMTP not configured fallback: do NOT expose reset link in production
-    console.warn(
-      `[AUTH][SMTP_NOT_CONFIGURED] Reset link generated for ${user.email}: ${resetUrl}`
-    );
+    console.warn(`[AUTH][SMTP_NOT_CONFIGURED] Reset token generated for ${user.email}`);
 
     if (process.env.NODE_ENV !== "production") {
       return NextResponse.json({

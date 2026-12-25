@@ -8,6 +8,7 @@ import {
   applyReferralCode,
   REWARDS,
 } from "@/lib/credits";
+import { enforceRateLimit, rateLimitResponse } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -28,8 +29,8 @@ export async function GET(req: NextRequest) {
       .limit(25)
       .lean();
 
-    const origin =
-      req.nextUrl.origin || process.env.NEXTAUTH_URL || "https://focusdesk.app";
+    const configuredBase = (process.env.NEXTAUTH_URL || "").trim().replace(/\/+$/, "");
+    const origin = configuredBase || req.nextUrl.origin || "https://focusdesk.app";
 
     return NextResponse.json({
       referralCode: user.referralCode,
@@ -59,6 +60,13 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    const rate = enforceRateLimit(req, {
+      keyPrefix: "referrals:post",
+      limit: 15,
+      windowMs: 15 * 60 * 1000,
+    });
+    if (!rate.allowed) return rateLimitResponse(rate);
+
     const session = await auth();
     const user = await getAuthenticatedUser(session);
     if (!user) {
@@ -66,10 +74,11 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json().catch(() => ({}));
-    const code = (body.referralCode || "").trim();
+    const rawCode = typeof body.referralCode === "string" ? body.referralCode.trim().toUpperCase() : "";
+    const code = rawCode.replace(/[^A-Z0-9_-]/g, "");
 
-    if (!code) {
-      return NextResponse.json({ error: "Referral code is required" }, { status: 400 });
+    if (!code || code !== rawCode || code.length > 32) {
+      return NextResponse.json({ error: "Invalid referral code" }, { status: 400 });
     }
 
     const result = await applyReferralCode(user._id, code);

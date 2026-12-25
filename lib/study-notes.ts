@@ -4,6 +4,7 @@ export type NoteBlockType =
   | "p"
   | "todo"
   | "bullet"
+  | "toggle"
   | "callout"
   | "code"
   | "quote"
@@ -14,6 +15,7 @@ export interface NoteBlock {
   type: NoteBlockType;
   content: string;
   checked?: boolean;
+  details?: string;
 }
 
 export interface StudyNoteData {
@@ -78,6 +80,30 @@ export const NOTE_TEMPLATES: NoteTemplate[] = [
     ],
   },
   {
+    id: "recall",
+    name: "Active Recall Q&A",
+    icon: "🧠",
+    subject: "Revision",
+    description: "Collapsible toggle questions to test yourself",
+    blocks: () => [
+      { id: makeBlockId(), type: "h1", content: "Active Recall Question Bank" },
+      {
+        id: makeBlockId(),
+        type: "toggle",
+        content: "What is the time complexity of Binary Search?",
+        details: "O(log n) — halves the sorted search range on every comparison.",
+        checked: false,
+      },
+      {
+        id: makeBlockId(),
+        type: "toggle",
+        content: "State Newton's Second Law of Motion",
+        details: "F = m * a (net force equals mass times acceleration).",
+        checked: false,
+      },
+    ],
+  },
+  {
     id: "formulas",
     name: "Formula & Code Sheet",
     icon: "📐",
@@ -97,7 +123,7 @@ export const NOTE_TEMPLATES: NoteTemplate[] = [
     name: "Exam Revision Plan",
     icon: "🎯",
     subject: "Exam Prep",
-    description: "Syllabus checklist + weak topics",
+    description: "Syllabus checklist + mistakes log",
     blocks: () => [
       { id: makeBlockId(), type: "h1", content: "Exam Revision Tracker" },
       { id: makeBlockId(), type: "h2", content: "High-Yield Topics" },
@@ -109,6 +135,35 @@ export const NOTE_TEMPLATES: NoteTemplate[] = [
     ],
   },
 ];
+
+export function getNoteStats(blocks: NoteBlock[]): {
+  words: number;
+  readMinutes: number;
+  todosDone: number;
+  todosTotal: number;
+} {
+  let words = 0;
+  let todosDone = 0;
+  let todosTotal = 0;
+
+  for (const b of blocks) {
+    const text = `${b.content || ""} ${b.details || ""}`.trim();
+    if (text) {
+      words += text.split(/\s+/).length;
+    }
+    if (b.type === "todo") {
+      todosTotal += 1;
+      if (b.checked) todosDone += 1;
+    }
+  }
+
+  return {
+    words,
+    readMinutes: Math.max(1, Math.ceil(words / 180)),
+    todosDone,
+    todosTotal,
+  };
+}
 
 export function blocksToMarkdown(note: Pick<StudyNoteData, "title" | "subject" | "blocks">): string {
   const lines: string[] = [`# ${note.title || "Untitled Note"}`, `*Subject: ${note.subject || "General"}*`, ""];
@@ -125,6 +180,10 @@ export function blocksToMarkdown(note: Pick<StudyNoteData, "title" | "subject" |
         break;
       case "bullet":
         lines.push(`- ${b.content}`);
+        break;
+      case "toggle":
+        lines.push(`### ${b.content}`);
+        if (b.details) lines.push(b.details);
         break;
       case "callout":
         lines.push(`> **Note:** ${b.content}`);
@@ -145,11 +204,6 @@ export function blocksToMarkdown(note: Pick<StudyNoteData, "title" | "subject" |
   return lines.join("\n");
 }
 
-/**
- * Extracts study flashcards automatically from structured Notion blocks:
- * - "Term: Definition" / "Term -> Definition" / "Q: ... A: ..."
- * - Or pairs a Heading (h1/h2) with its following paragraph/bullet/code block.
- */
 export function extractFlashcardsFromBlocks(
   blocks: NoteBlock[],
   deckName: string
@@ -162,6 +216,12 @@ export function extractFlashcardsFromBlocks(
     const text = (b.content || "").trim();
     if (!text) continue;
 
+    // 0. Toggle Q&A block
+    if (b.type === "toggle" && (b.details || "").trim()) {
+      cards.push({ deck, front: text, back: (b.details || "").trim() });
+      continue;
+    }
+
     // 1. Q: ... A: ... pattern
     const qaMatch = text.match(/^(?:q|question)\s*[:\-]\s*(.+?)\s+(?:a|answer)\s*[:\-]\s*(.+)$/i);
     if (qaMatch) {
@@ -169,7 +229,7 @@ export function extractFlashcardsFromBlocks(
       continue;
     }
 
-    // 2. "Concept: Explanation" or "Concept -> Explanation" in bullets/paragraphs/todos
+    // 2. "Concept: Explanation" or "Concept -> Explanation"
     if (b.type === "bullet" || b.type === "p" || b.type === "todo" || b.type === "callout") {
       const splitArrow = text.split(/\s*->\s*|\s*=>\s*/);
       if (splitArrow.length === 2 && splitArrow[0].length >= 2 && splitArrow[1].length >= 2) {
@@ -203,7 +263,6 @@ export function extractFlashcardsFromBlocks(
     }
   }
 
-  // Deduplicate by front prompt
   const seen = new Set<string>();
   return cards.filter((c) => {
     const key = c.front.toLowerCase();
@@ -228,7 +287,7 @@ export function calculateNextReview(
       intervalDays,
       easeFactor,
       reviews,
-      nextReviewAt: new Date(Date.now() + 10 * 60 * 1000), // 10 minutes
+      nextReviewAt: new Date(Date.now() + 10 * 60 * 1000),
     };
   }
 
@@ -239,7 +298,6 @@ export function calculateNextReview(
     intervalDays =
       intervalDays <= 0 ? 1 : intervalDays === 1 ? 3 : Math.round(intervalDays * easeFactor);
   } else {
-    // easy
     intervalDays =
       intervalDays <= 0 ? 4 : Math.round(intervalDays * easeFactor * 1.3);
     easeFactor = Math.min(3.0, easeFactor + 0.15);

@@ -1,10 +1,11 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { useQuery } from "@tanstack/react-query";
-import { Menu, Maximize, Flame, Play, Pause, Headphones, Coins, Search, Youtube } from "lucide-react";
+import { Menu, Maximize, Flame, Play, Pause, Headphones, Coins, Search, Youtube, Sparkles } from "lucide-react";
 import { useTimerStore } from "@/store/timerStore";
 import { useMusicStore } from "@/store/musicStore";
 import { formatTime } from "@/lib/utils";
@@ -27,7 +28,30 @@ interface HeaderProps {
   toggleFullscreen: () => void;
 }
 
+const ROUTE_TITLES: Record<string, string> = {
+  "/timer": "Focus Timer",
+  "/ai": "AI Study Coach",
+  "/grader": "Answer Sheet Grader",
+  "/notes": "Study Notes",
+  "/planner": "Study Planner",
+  "/tools": "Study Lab",
+  "/habits": "Habit Tracker",
+  "/goals": "Study Goals",
+  "/dashboard": "Dashboard",
+  "/analytics": "Analytics",
+  "/report": "Weekly Report",
+  "/leaderboard": "Rankings",
+  "/music": "Music Hub",
+  "/profile": "Profile & Achievements",
+  "/appearance": "Appearance",
+  "/contact": "Support",
+};
+
 export default function AppHeader({ setMobileOpen, toggleFullscreen }: HeaderProps) {
+  const pathname = usePathname();
+  const currentTitle =
+    ROUTE_TITLES[pathname] ||
+    (pathname.startsWith("/profile/") || pathname.startsWith("/u/") ? "Profile" : "Workspace");
   const { data: session, status: authStatus } = useSession();
   const { isRunning, mode, secondsLeft, accumulatedSeconds, startTime, pause, resume } = useTimerStore();
 
@@ -43,7 +67,8 @@ export default function AppHeader({ setMobileOpen, toggleFullscreen }: HeaderPro
       }
       if (!session?.user) {
         const local = getStorageItem<any[]>("focusdesk-guest-sessions", []);
-        const streakInfo = calculateStreaks(local);
+        const localTz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+        const streakInfo = calculateStreaks(local, localTz);
         return { streak: streakInfo };
       }
       const res = await fetch("/api/analytics?range=week");
@@ -71,31 +96,52 @@ export default function AppHeader({ setMobileOpen, toggleFullscreen }: HeaderPro
   });
 
   const aiCredits = creditsData?.aiCredits ?? 0;
+  const [mounted, setMounted] = useState(false);
+  const [, setHeaderTick] = useState(0);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (!mounted || !isRunning) return;
+    const id = setInterval(() => {
+      setHeaderTick((t) => (t + 1) % 1000000);
+    }, 500);
+    return () => clearInterval(id);
+  }, [mounted, isRunning]);
 
   // Calculate live preview seconds for header pill
   let displaySeconds = 0;
-  if (mode === "stopwatch") {
+  if (mounted) {
     const delta = isRunning && startTime ? Math.floor((Date.now() - startTime) / 1000) : 0;
-    displaySeconds = accumulatedSeconds + delta;
-  } else {
-    const delta = isRunning && startTime ? Math.floor((Date.now() - startTime) / 1000) : 0;
-    displaySeconds = Math.max(0, secondsLeft - delta);
+    if (mode === "stopwatch") {
+      displaySeconds = accumulatedSeconds + delta;
+    } else {
+      displaySeconds = Math.max(0, secondsLeft - delta);
+    }
   }
 
   return (
-    <header className="h-14 border-b border-white/[0.06] bg-black/50 backdrop-blur-xl px-3 sm:px-5 lg:px-7 flex items-center justify-between sticky top-0 z-30">
-      {/* Left: Mobile hamburger & Active Timer Status */}
+    <header className="h-14 border-b border-white/[0.08] bg-[#050508]/75 backdrop-blur-2xl shadow-[0_8px_32px_rgba(0,0,0,0.4)] px-3 sm:px-5 lg:px-7 flex items-center justify-between sticky top-0 z-30 print:hidden">
+      {/* Left: Mobile hamburger, Active Page & Running Timer Status */}
       <div className="flex items-center gap-2 sm:gap-3 min-w-0">
         <button
           onClick={() => setMobileOpen(true)}
-          className="lg:hidden h-8 w-8 flex items-center justify-center rounded-lg text-neutral-400 hover:text-white hover:bg-white/[0.06] border border-white/[0.08] shrink-0"
+          className="lg:hidden h-8 w-8 flex items-center justify-center rounded-xl text-neutral-300 hover:text-white hover:bg-white/[0.08] border border-white/[0.1] shrink-0 transition-colors"
           title="Open Menu"
         >
           <Menu className="w-4 h-4" />
         </button>
 
+        {/* Active route pill */}
+        <div className="hidden sm:flex items-center gap-2 px-2.5 h-8 rounded-xl bg-white/[0.03] border border-white/[0.07] text-xs shrink-0">
+          <Sparkles className="w-3 h-3 text-cyan-400/80 shrink-0" />
+          <span className="font-medium text-neutral-200 tracking-tight">{currentTitle}</span>
+        </div>
+
         {/* Running status pill */}
-        {isRunning && (
+        {mounted && isRunning && (
           <div className="flex items-center gap-1.5 sm:gap-2 px-2.5 h-8 rounded-lg bg-white/[0.04] border border-white/[0.08] text-xs shrink-0 max-w-[160px] sm:max-w-none">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />
             <span className="text-neutral-400 font-medium capitalize hidden md:inline">{mode}</span>
@@ -114,12 +160,12 @@ export default function AppHeader({ setMobileOpen, toggleFullscreen }: HeaderPro
       </div>
 
       {/* Right controls */}
-      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <div className="flex items-center gap-1 sm:gap-2 shrink-0">
         {/* Command Palette Trigger */}
         <button
           type="button"
           onClick={() => window.dispatchEvent(new CustomEvent("focusdesk:open-command-palette"))}
-          className="h-8 px-2.5 rounded-lg border border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.07] text-neutral-400 hover:text-white transition-colors flex items-center gap-2 text-xs shrink-0"
+          className="h-8 px-2 sm:px-2.5 rounded-lg border border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.07] text-neutral-400 hover:text-white transition-colors flex items-center gap-2 text-xs shrink-0"
           title="Quick Command Palette (Ctrl+K)"
         >
           <Search className="w-3.5 h-3.5 shrink-0" />
@@ -129,10 +175,10 @@ export default function AppHeader({ setMobileOpen, toggleFullscreen }: HeaderPro
           </kbd>
         </button>
 
-        {/* Music Hub Link (Spotify) */}
+        {/* Music Hub Link (Spotify / YouTube) */}
         <Link
           href="/music"
-          className={`h-8 px-2.5 rounded-lg border transition-colors flex items-center gap-1.5 text-xs font-medium shrink-0 ${
+          className={`h-8 px-2 sm:px-2.5 rounded-lg border transition-colors flex items-center gap-1.5 text-xs font-medium shrink-0 ${
             currentTrack
               ? "border-white/20 bg-white/[0.08] text-white"
               : "border-white/[0.08] bg-white/[0.03] text-neutral-400 hover:text-white hover:bg-white/[0.07]"
@@ -171,7 +217,7 @@ export default function AppHeader({ setMobileOpen, toggleFullscreen }: HeaderPro
         {/* AI Credits pill */}
         <Link
           href="/ai"
-          className="h-8 flex items-center gap-1.5 px-2.5 rounded-lg border border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.07] text-neutral-300 hover:text-white text-xs font-medium transition-colors shrink-0"
+          className="h-8 flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 rounded-lg border border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.07] text-neutral-300 hover:text-white text-xs font-medium transition-colors shrink-0"
           title={`Available AI Credits: ${aiCredits} (Click to use in AI Coach)`}
         >
           <Coins className="w-3.5 h-3.5 text-amber-400/90 shrink-0" />
@@ -181,7 +227,7 @@ export default function AppHeader({ setMobileOpen, toggleFullscreen }: HeaderPro
         {/* Streak icon & count */}
         <Link
           href="/analytics"
-          className="h-8 flex items-center gap-1.5 px-2.5 rounded-lg border border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.07] text-neutral-300 hover:text-white text-xs font-medium transition-colors shrink-0"
+          className="h-8 flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 rounded-lg border border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.07] text-neutral-300 hover:text-white text-xs font-medium transition-colors shrink-0"
           title={`Current Streak: ${currentStreak} days`}
         >
           <Flame
@@ -195,7 +241,7 @@ export default function AppHeader({ setMobileOpen, toggleFullscreen }: HeaderPro
         {/* Fullscreen button */}
         <button
           onClick={toggleFullscreen}
-          className="h-8 w-8 flex items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.03] text-neutral-400 hover:text-white hover:bg-white/[0.07] transition-colors shrink-0"
+          className="hidden sm:flex h-8 w-8 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.03] text-neutral-400 hover:text-white hover:bg-white/[0.07] transition-colors shrink-0"
           title="Fullscreen Mode (F)"
         >
           <Maximize className="w-3.5 h-3.5" />

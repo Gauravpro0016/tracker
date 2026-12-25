@@ -6,20 +6,35 @@ import connectToDatabase from "@/lib/mongodb";
 import PlannerItem from "@/models/PlannerItem";
 import Exam from "@/models/Exam";
 import { AI_COSTS, checkUserCredits, consumeAICredits } from "@/lib/credits";
+import { enforceRateLimit, rateLimitResponse } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
-    const {
-      examTitle = "Upcoming Exam",
-      examDate, // YYYY-MM-DD
-      topics = "",
-      dailyHours = 3,
-      preferredTime = "evening", // "morning" | "afternoon" | "evening" | "custom"
-      saveToPlanner = false,
-    } = body;
+    const rate = enforceRateLimit(req, {
+      keyPrefix: "ai:planner",
+      limit: 15,
+      windowMs: 5 * 60 * 1000,
+    });
+    if (!rate.allowed) return rateLimitResponse(rate);
+
+    const body = await req.json().catch(() => ({}));
+    const examTitle =
+      typeof body.examTitle === "string" && body.examTitle.trim()
+        ? body.examTitle.trim().slice(0, 120)
+        : "Upcoming Exam";
+    const examDate = typeof body.examDate === "string" ? body.examDate.trim() : "";
+    const topics = typeof body.topics === "string" ? body.topics.slice(0, 4000) : "";
+    const parsedDaily = Number(body.dailyHours);
+    const dailyHours = Number.isNaN(parsedDaily) ? 3 : Math.max(1, Math.min(12, parsedDaily));
+    const preferredTime =
+      body.preferredTime === "morning" ||
+      body.preferredTime === "afternoon" ||
+      body.preferredTime === "evening"
+        ? body.preferredTime
+        : "evening";
+    const saveToPlanner = Boolean(body.saveToPlanner);
 
     const gemini = getGeminiClient();
     const session = await auth();
@@ -39,10 +54,13 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Calculate dates
+    // Calculate dates cleanly without throwing on invalid examDate
     const today = new Date();
     const todayStr = today.toISOString().split("T")[0];
-    const targetDate = examDate ? new Date(examDate) : new Date(today.getTime() + 7 * 24 * 60 * 60 * 1000);
+    const parsedTarget = examDate ? new Date(examDate) : new Date(today.getTime() + 7 * 24 * 60 * 60 * 1000);
+    const targetDate = Number.isNaN(parsedTarget.getTime())
+      ? new Date(today.getTime() + 7 * 24 * 60 * 60 * 1000)
+      : parsedTarget;
     const targetDateStr = targetDate.toISOString().split("T")[0];
 
     // Determine default start/end times based on preferredTime

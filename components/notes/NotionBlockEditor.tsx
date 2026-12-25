@@ -1,12 +1,14 @@
 "use client";
 
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, useMemo } from "react";
+import { useRouter } from "next/navigation";
 import {
   Plus,
   Search,
   Pin,
   Trash2,
   Download,
+  Copy,
   Layers,
   Heading1,
   Heading2,
@@ -19,8 +21,11 @@ import {
   Type,
   ChevronUp,
   ChevronDown,
+  ChevronRight,
   FileText,
   Check,
+  Sparkles,
+  CopyPlus,
 } from "lucide-react";
 import {
   NoteBlock,
@@ -30,6 +35,7 @@ import {
   makeBlockId,
   blocksToMarkdown,
   extractFlashcardsFromBlocks,
+  getNoteStats,
 } from "@/lib/study-notes";
 import { toast } from "sonner";
 
@@ -46,6 +52,7 @@ const SLASH_OPTIONS: Array<{
   { type: "h2", label: "Heading 2", desc: "Sub-section header", icon: Heading2 },
   { type: "todo", label: "To-do List", desc: "Trackable checkbox", icon: CheckSquare },
   { type: "bullet", label: "Bullet List", desc: "Simple bullet point", icon: List },
+  { type: "toggle", label: "Toggle Q&A", desc: "Collapsible answer block", icon: ChevronRight },
   { type: "callout", label: "Callout", desc: "Highlight key insight", icon: Lightbulb },
   { type: "code", label: "Code / Formula", desc: "Monospace snippet", icon: Code2 },
   { type: "quote", label: "Quote", desc: "Summary or citation", icon: Quote },
@@ -58,6 +65,7 @@ interface NotionBlockEditorProps {
   saving: boolean;
   onSelectNote: (id: string) => void;
   onCreateNote: (templateId?: string) => void;
+  onDuplicateNote?: (note: StudyNoteData) => void;
   onUpdateNote: (id: string, updates: Partial<StudyNoteData>) => void;
   onDeleteNote: (id: string) => void;
   onGenerateFlashcards: (
@@ -71,29 +79,50 @@ export default function NotionBlockEditor({
   saving,
   onSelectNote,
   onCreateNote,
+  onDuplicateNote,
   onUpdateNote,
   onDeleteNote,
   onGenerateFlashcards,
 }: NotionBlockEditorProps) {
+  const router = useRouter();
   const [search, setSearch] = useState("");
+  const [subjectFilter, setSubjectFilter] = useState("All");
   const [emojiMenuOpen, setEmojiMenuOpen] = useState(false);
   const [slashBlockId, setSlashBlockId] = useState<string | null>(null);
   const [slashIndex, setSlashIndex] = useState(0);
   const [templatesOpen, setTemplatesOpen] = useState(false);
+  const [mobilePagesOpen, setMobilePagesOpen] = useState(false);
 
   const blockRefs = useRef<Record<string, HTMLInputElement | HTMLTextAreaElement | null>>({});
 
   const activeNote = notes.find((n) => n._id === selectedId) || notes[0] || null;
 
+  const subjects = useMemo(() => {
+    const s = new Set<string>(notes.map((n) => n.subject || "General"));
+    return ["All", ...Array.from(s)];
+  }, [notes]);
+
   const filteredNotes = notes.filter((n) => {
+    if (subjectFilter !== "All" && (n.subject || "General") !== subjectFilter) {
+      return false;
+    }
     const q = search.trim().toLowerCase();
     if (!q) return true;
     return (
       n.title.toLowerCase().includes(q) ||
       n.subject.toLowerCase().includes(q) ||
-      n.blocks.some((b) => b.content.toLowerCase().includes(q))
+      n.blocks.some(
+        (b) =>
+          b.content.toLowerCase().includes(q) ||
+          (b.details || "").toLowerCase().includes(q)
+      )
     );
   });
+
+  const stats = useMemo(
+    () => (activeNote ? getNoteStats(activeNote.blocks) : null),
+    [activeNote]
+  );
 
   useEffect(() => {
     setSlashBlockId(null);
@@ -132,19 +161,17 @@ export default function NotionBlockEditor({
     if (idx === -1) return;
 
     const current = activeNote.blocks[idx];
-    const cleanContent = current.content.startsWith("/")
-      ? ""
-      : current.content;
+    const cleanContent = current.content.startsWith("/") ? "" : current.content;
 
     const nextBlocks = [...activeNote.blocks];
     nextBlocks[idx] = {
       ...current,
       type: nextType,
       content: nextType === "divider" ? "" : cleanContent,
-      checked: nextType === "todo" ? Boolean(current.checked) : undefined,
+      checked: nextType === "todo" || nextType === "toggle" ? Boolean(current.checked) : undefined,
+      details: nextType === "toggle" ? current.details || "" : current.details,
     };
 
-    // If divider inserted, also ensure a paragraph below for smooth typing
     if (nextType === "divider" && idx === nextBlocks.length - 1) {
       const afterId = makeBlockId();
       nextBlocks.push({ id: afterId, type: "p", content: "" });
@@ -159,10 +186,7 @@ export default function NotionBlockEditor({
     focusBlock(blockId);
   };
 
-  const insertBlockAfter = (
-    afterId: string,
-    type: NoteBlockType = "p"
-  ) => {
+  const insertBlockAfter = (afterId: string, type: NoteBlockType = "p") => {
     if (!activeNote) return;
     const idx = activeNote.blocks.findIndex((b) => b.id === afterId);
     const newId = makeBlockId();
@@ -171,6 +195,7 @@ export default function NotionBlockEditor({
       type,
       content: "",
       ...(type === "todo" ? { checked: false } : {}),
+      ...(type === "toggle" ? { checked: true, details: "" } : {}),
     };
     const nextBlocks = [...activeNote.blocks];
     nextBlocks.splice(idx + 1, 0, newBlock);
@@ -198,11 +223,7 @@ export default function NotionBlockEditor({
     updateBlocks(next);
   };
 
-  const handleBlockKeyDown = (
-    e: React.KeyboardEvent,
-    block: NoteBlock
-  ) => {
-    // Handle Slash Command Navigation
+  const handleBlockKeyDown = (e: React.KeyboardEvent, block: NoteBlock) => {
     if (slashBlockId === block.id) {
       if (e.key === "ArrowDown") {
         e.preventDefault();
@@ -228,7 +249,6 @@ export default function NotionBlockEditor({
 
     if (e.key === "Enter" && !e.shiftKey && block.type !== "code") {
       e.preventDefault();
-      // Exit empty todo/bullet back to normal paragraph like Notion
       if ((block.type === "todo" || block.type === "bullet") && !block.content.trim()) {
         applyBlockType(block.id, "p");
         return;
@@ -245,6 +265,12 @@ export default function NotionBlockEditor({
         removeBlock(block.id);
       }
     }
+  };
+
+  const handleCopyMarkdown = async () => {
+    if (!activeNote) return;
+    await navigator.clipboard.writeText(blocksToMarkdown(activeNote));
+    toast.success("Copied note as Markdown");
   };
 
   const handleExportMarkdown = () => {
@@ -270,18 +296,44 @@ export default function NotionBlockEditor({
     );
     if (extracted.length === 0) {
       toast.info(
-        'Tip: Write lines like "Term: Definition" or "Heading + summary" so FocusDesk can extract flashcards!'
+        'Tip: Add Toggle Q&A blocks, "Term: Definition" bullets, or Heading + summary blocks to extract flashcards!'
       );
       return;
     }
     onGenerateFlashcards(extracted);
   };
 
+  const handleAskAICoach = async () => {
+    if (!activeNote) return;
+    const md = blocksToMarkdown(activeNote);
+    try {
+      await navigator.clipboard.writeText(
+        `Please summarize, quiz me on, and point out any gaps in these study notes:\n\n${md}`
+      );
+      toast.success("Study note copied for AI Coach! Paste it into the chat.");
+    } catch {
+      // navigate anyway
+    }
+    router.push("/ai");
+  };
+
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 min-h-[68vh]">
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 min-h-[68vh] min-w-0">
       {/* Left Document Sidebar */}
-      <aside className="lg:col-span-4 xl:col-span-3 rounded-2xl bg-[#0a0a0d] border border-white/[0.07] p-3.5 flex flex-col gap-3 h-fit lg:sticky lg:top-20">
+      <aside className="lg:col-span-4 xl:col-span-3 min-w-0 rounded-2xl bg-[#0a0a0d] border border-white/[0.08] p-3.5 flex flex-col gap-3 h-fit lg:sticky lg:top-20">
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setMobilePagesOpen((o) => !o)}
+            className="lg:hidden py-2 px-2.5 rounded-xl bg-white/[0.04] border border-white/[0.08] text-xs font-medium text-neutral-200 flex items-center gap-1 shrink-0"
+            title="Toggle pages list"
+          >
+            <ChevronDown
+              className={`w-3.5 h-3.5 transition-transform ${mobilePagesOpen ? "rotate-180" : ""}`}
+            />
+            <span>Pages ({notes.length})</span>
+          </button>
+
           <button
             type="button"
             onClick={() => onCreateNote("blank")}
@@ -302,7 +354,7 @@ export default function NotionBlockEditor({
             </button>
 
             {templatesOpen && (
-              <div className="absolute right-0 mt-2 w-60 p-2 rounded-2xl bg-[#0e0e12] border border-white/[0.12] shadow-2xl z-30 space-y-1">
+              <div className="absolute right-0 mt-2 w-64 p-2 rounded-2xl bg-[#0e0e12] border border-white/[0.12] shadow-2xl z-30 space-y-1">
                 {NOTE_TEMPLATES.map((tpl) => (
                   <button
                     key={tpl.id}
@@ -327,6 +379,8 @@ export default function NotionBlockEditor({
           </div>
         </div>
 
+        {/* Collapsible sidebar body on mobile, always open on desktop */}
+        <div className={`${mobilePagesOpen ? "flex" : "hidden lg:flex"} flex-col gap-3`}>
         {/* Search Pages */}
         <div className="relative">
           <Search className="w-3.5 h-3.5 text-neutral-500 absolute left-3 top-2.5" />
@@ -334,13 +388,33 @@ export default function NotionBlockEditor({
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Filter notes or subjects..."
+            placeholder="Search notes or content..."
             className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-black/50 border border-white/[0.07] text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-white/25"
           />
         </div>
 
+        {/* Subject Filter Pills */}
+        {subjects.length > 2 && (
+          <div className="flex flex-wrap gap-1">
+            {subjects.map((sub) => (
+              <button
+                key={sub}
+                type="button"
+                onClick={() => setSubjectFilter(sub)}
+                className={`px-2 py-0.5 rounded-md text-[10px] font-medium transition-colors ${
+                  subjectFilter === sub
+                    ? "bg-white text-black"
+                    : "bg-white/[0.04] text-neutral-400 hover:text-white"
+                }`}
+              >
+                {sub}
+              </button>
+            ))}
+          </div>
+        )}
+
         {/* Notes List */}
-        <div className="space-y-1 max-h-64 lg:max-h-[52vh] overflow-y-auto pr-0.5">
+        <div className="space-y-1 max-h-60 lg:max-h-[48vh] overflow-y-auto pr-0.5">
           {filteredNotes.length === 0 ? (
             <p className="text-xs text-neutral-500 text-center py-6">
               No notes match your search
@@ -352,7 +426,10 @@ export default function NotionBlockEditor({
                 <button
                   key={n._id}
                   type="button"
-                  onClick={() => onSelectNote(n._id)}
+                  onClick={() => {
+                    onSelectNote(n._id);
+                    setMobilePagesOpen(false);
+                  }}
                   className={`w-full px-2.5 py-2 rounded-xl text-left flex items-center justify-between gap-2 transition-colors ${
                     selected
                       ? "bg-white/[0.09] text-white border border-white/[0.1]"
@@ -376,15 +453,16 @@ export default function NotionBlockEditor({
             })
           )}
         </div>
+        </div>
       </aside>
 
       {/* Main Notion-style Block Canvas */}
-      <section className="lg:col-span-8 xl:col-span-9 rounded-2xl bg-[#0a0a0d] border border-white/[0.07] p-4 sm:p-6 md:p-8 flex flex-col justify-between min-h-[60vh]">
+      <section className="lg:col-span-8 xl:col-span-9 min-w-0 rounded-2xl bg-[#0a0a0d] border border-white/[0.08] p-4 sm:p-6 md:p-8 flex flex-col justify-between min-h-[62vh]">
         {activeNote ? (
           <div className="space-y-6">
             {/* Top Utility Strip */}
             <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-white/[0.06]">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2.5 flex-wrap">
                 <input
                   type="text"
                   value={activeNote.subject}
@@ -404,6 +482,13 @@ export default function NotionBlockEditor({
                     </>
                   )}
                 </span>
+                {stats && (
+                  <span className="text-[11px] text-neutral-500 hidden sm:inline">
+                    • {stats.words} words • ~{stats.readMinutes}m read
+                    {stats.todosTotal > 0 &&
+                      ` • ${stats.todosDone}/${stats.todosTotal} tasks`}
+                  </span>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5">
@@ -411,7 +496,7 @@ export default function NotionBlockEditor({
                   type="button"
                   onClick={handleTurnIntoCards}
                   className="px-2.5 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-xs font-medium text-neutral-200 flex items-center gap-1.5 transition-colors"
-                  title="Extract Q&A and Term: Definition blocks into Flashcards"
+                  title="Extract Toggle Q&A and Term: Definition blocks into Flashcards"
                 >
                   <Layers className="w-3.5 h-3.5 text-amber-400" />
                   <span className="hidden sm:inline">Make Flashcards</span>
@@ -419,12 +504,42 @@ export default function NotionBlockEditor({
 
                 <button
                   type="button"
+                  onClick={handleAskAICoach}
+                  className="px-2.5 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-xs font-medium text-neutral-200 flex items-center gap-1.5 transition-colors"
+                  title="Copy note and open AI Study Coach"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-violet-400" />
+                  <span className="hidden sm:inline">Ask AI</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleCopyMarkdown}
+                  className="p-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-neutral-400 hover:text-white transition-colors"
+                  title="Copy Markdown"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                </button>
+
+                <button
+                  type="button"
                   onClick={handleExportMarkdown}
                   className="p-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-neutral-400 hover:text-white transition-colors"
-                  title="Export Markdown (.md)"
+                  title="Download Markdown (.md)"
                 >
                   <Download className="w-3.5 h-3.5" />
                 </button>
+
+                {onDuplicateNote && (
+                  <button
+                    type="button"
+                    onClick={() => onDuplicateNote(activeNote)}
+                    className="p-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-neutral-400 hover:text-white transition-colors"
+                    title="Duplicate page"
+                  >
+                    <CopyPlus className="w-3.5 h-3.5" />
+                  </button>
+                )}
 
                 <button
                   type="button"
@@ -452,6 +567,26 @@ export default function NotionBlockEditor({
               </div>
             </div>
 
+            {/* Checklist Progress Bar when note has todos */}
+            {stats && stats.todosTotal > 0 && (
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-[11px] text-neutral-400">
+                  <span>Checklist Progress</span>
+                  <span className="font-mono">
+                    {Math.round((stats.todosDone / stats.todosTotal) * 100)}%
+                  </span>
+                </div>
+                <div className="w-full h-1.5 rounded-full bg-white/[0.06] overflow-hidden">
+                  <div
+                    className="h-full bg-emerald-400 transition-all duration-300"
+                    style={{
+                      width: `${Math.round((stats.todosDone / stats.todosTotal) * 100)}%`,
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+
             {/* Page Icon & Title */}
             <div className="flex items-center gap-3 relative">
               <button
@@ -464,7 +599,7 @@ export default function NotionBlockEditor({
               </button>
 
               {emojiMenuOpen && (
-                <div className="absolute left-0 top-13 p-2 rounded-2xl bg-[#111116] border border-white/[0.12] shadow-2xl z-30 flex items-center gap-1">
+                <div className="absolute left-0 top-14 p-2 rounded-2xl bg-[#111116] border border-white/[0.12] shadow-2xl z-30 flex items-center gap-1 flex-wrap max-w-[calc(100vw-3rem)]">
                   {EMOJI_CHOICES.map((em) => (
                     <button
                       key={em}
@@ -497,7 +632,7 @@ export default function NotionBlockEditor({
               {activeNote.blocks.map((block, bIdx) => (
                 <div key={block.id} className="group relative flex items-start gap-2">
                   {/* Block Reorder Controls */}
-                  <div className="opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity flex items-center gap-0.5 pt-1.5 shrink-0">
+                  <div className="opacity-70 sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 transition-opacity flex items-center gap-0.5 pt-1.5 shrink-0">
                     <button
                       type="button"
                       onClick={() => moveBlock(block.id, -1)}
@@ -523,6 +658,53 @@ export default function NotionBlockEditor({
                     {block.type === "divider" ? (
                       <div className="py-3 flex items-center gap-2">
                         <hr className="flex-1 border-white/[0.1]" />
+                      </div>
+                    ) : block.type === "toggle" ? (
+                      <div className="rounded-xl bg-white/[0.03] border border-white/[0.07] p-2.5 space-y-2">
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const next = activeNote.blocks.map((b) =>
+                                b.id === block.id ? { ...b, checked: !b.checked } : b
+                              );
+                              updateBlocks(next);
+                            }}
+                            className="p-1 rounded-md text-neutral-400 hover:text-white hover:bg-white/[0.06] shrink-0"
+                            title={block.checked ? "Collapse answer" : "Reveal answer"}
+                          >
+                            <ChevronRight
+                              className={`w-3.5 h-3.5 transition-transform ${
+                                block.checked ? "rotate-90 text-white" : ""
+                              }`}
+                            />
+                          </button>
+                          <input
+                            ref={(el) => {
+                              blockRefs.current[block.id] = el;
+                            }}
+                            type="text"
+                            value={block.content}
+                            onChange={(e) => handleBlockChange(block.id, e.target.value)}
+                            onKeyDown={(e) => handleBlockKeyDown(e, block)}
+                            placeholder="Toggle question or heading..."
+                            className="w-full bg-transparent text-sm font-medium text-white placeholder-neutral-500 focus:outline-none"
+                          />
+                        </div>
+                        {block.checked && (
+                          <textarea
+                            value={block.details || ""}
+                            rows={Math.max(2, (block.details || "").split("\n").length)}
+                            onChange={(e) => {
+                              const next = activeNote.blocks.map((b) =>
+                                b.id === block.id ? { ...b, details: e.target.value } : b
+                              );
+                              updateBlocks(next);
+                            }}
+                            placeholder="Hidden answer or detailed explanation..."
+                            className="w-full pl-7 bg-transparent text-xs sm:text-sm text-neutral-300 placeholder-neutral-600 focus:outline-none resize-none"
+                          />
+                        )}
                       </div>
                     ) : block.type === "todo" ? (
                       <div className="flex items-start gap-2.5 py-1">
@@ -625,7 +807,7 @@ export default function NotionBlockEditor({
                             ? "Heading 1"
                             : block.type === "h2"
                             ? "Heading 2"
-                            : 'Type "/" for commands (heading, checklist, formula, callout)...'
+                            : 'Type "/" for commands (heading, toggle Q&A, checklist, formula)...'
                         }
                         className={`w-full bg-transparent focus:outline-none placeholder-neutral-600 ${
                           block.type === "h1"
@@ -639,7 +821,7 @@ export default function NotionBlockEditor({
 
                     {/* Slash Command Menu */}
                     {slashBlockId === block.id && (
-                      <div className="absolute left-0 top-9 w-64 p-1.5 rounded-2xl bg-[#111116] border border-white/[0.12] shadow-2xl z-40">
+                      <div className="absolute left-0 top-9 w-64 max-w-[calc(100vw-2.5rem)] p-1.5 rounded-2xl bg-[#111116] border border-white/[0.12] shadow-2xl z-40 max-h-72 overflow-y-auto">
                         <p className="px-2.5 py-1 text-[10px] uppercase tracking-wider text-neutral-500 font-semibold">
                           Turn into block
                         </p>
@@ -675,7 +857,7 @@ export default function NotionBlockEditor({
                     <button
                       type="button"
                       onClick={() => removeBlock(block.id)}
-                      className="opacity-0 group-hover:opacity-100 focus:opacity-100 p-1 rounded text-neutral-600 hover:text-rose-400 transition-opacity shrink-0 mt-0.5"
+                      className="opacity-70 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 p-1 rounded text-neutral-500 hover:text-rose-400 transition-opacity shrink-0 mt-0.5"
                       title="Remove block"
                     >
                       <Trash2 className="w-3.5 h-3.5" />

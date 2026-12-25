@@ -252,33 +252,33 @@ export default function AppearancePage() {
       </div>
 
       {/* Winter, Christmas & New Year Seasonal Effects Card */}
-      <div className="p-4 sm:p-6 rounded-3xl bg-neutral-950/75 border border-neutral-800 backdrop-blur-md shadow-xl space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="p-4 sm:p-5 rounded-3xl bg-neutral-950/75 border border-neutral-800 backdrop-blur-md shadow-xl space-y-3.5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <div>
             <h3 className="text-sm font-bold text-white flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-amber-400" />
-              <span>New Year Stars, Snowfall &amp; Christmas Mode</span>
+              <span>Minimal Seasonal Effects</span>
             </h3>
             <p className="text-xs text-neutral-400">
-              Interactive 3D stars, cursor hover trails, snowfall, and holiday lights — toggle anytime.
+              Subtle New Year micro-stars, snowfall, and soft holiday glow — toggle cleanly anytime.
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => handleApplyPreset("newyear")}
-              className="px-3 py-2 rounded-xl bg-amber-400/20 hover:bg-amber-400/30 border border-amber-400/40 text-amber-200 text-xs font-semibold flex items-center gap-1.5 transition-colors"
+              className="px-2.5 py-1.5 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/30 text-amber-200 text-xs font-semibold flex items-center gap-1.5 transition-colors"
             >
-              <Star className="w-3.5 h-3.5 text-amber-400" />
-              <span>New Year Theme</span>
+              <Star className="w-3 h-3 text-amber-400" />
+              <span>New Year</span>
             </button>
             <button
               type="button"
               onClick={() => handleApplyPreset("christmas")}
-              className="px-3 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-200 text-xs font-semibold flex items-center gap-1.5 transition-colors"
+              className="px-2.5 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-200 text-xs font-semibold flex items-center gap-1.5 transition-colors"
             >
-              <TreePine className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Christmas Theme</span>
+              <TreePine className="w-3 h-3 text-emerald-400" />
+              <span>Christmas</span>
             </button>
             <button
               type="button"
@@ -289,14 +289,14 @@ export default function AppearancePage() {
                   newYearMode: false,
                 })
               }
-              className="px-3 py-2 rounded-xl bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 text-xs font-semibold text-neutral-300 hover:text-white transition-colors"
+              className="px-2.5 py-1.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 text-xs font-semibold text-neutral-300 hover:text-white transition-colors"
             >
-              All Off
+              Off
             </button>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
           <div className="p-3.5 rounded-2xl bg-neutral-900/60 border border-neutral-800 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <div className="w-9 h-9 rounded-xl bg-amber-400/15 border border-amber-400/30 flex items-center justify-center text-amber-300 shrink-0">

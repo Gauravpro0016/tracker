@@ -3,13 +3,23 @@ import { getGeminiClient, fileToGenerativePart, runGeminiWithFallback } from "@/
 import { auth } from "@/lib/auth";
 import { getAuthenticatedUser } from "@/lib/auth-user";
 import { AI_COSTS, checkUserCredits, consumeAICredits } from "@/lib/credits";
+import { enforceRateLimit, rateLimitResponse } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
-    const { messages = [], image, audio, userContext } = body;
+    const rate = enforceRateLimit(req, {
+      keyPrefix: "ai:coach",
+      limit: 20,
+      windowMs: 60 * 1000,
+    });
+    if (!rate.allowed) return rateLimitResponse(rate);
+
+    const body = await req.json().catch(() => ({}));
+    const rawMessages = Array.isArray(body?.messages) ? body.messages : [];
+    const { image, audio, userContext } = body || {};
+    const messages = rawMessages.slice(-30);
 
     const gemini = getGeminiClient();
     const session = await auth();
@@ -67,7 +77,7 @@ Guidelines:
 - If audio or a voice recording is provided, answer the spoken question directly and thoroughly.
 - Be encouraging, concise, structured, and use Markdown (bullet points, bold text, code blocks or formulas).
 - When appropriate, recommend Pomodoro pacing or active recall.
-- Context about this student: ${JSON.stringify(userContext || {})}`;
+- Context about this student: ${JSON.stringify(userContext || {}).slice(0, 1000)}`;
 
     // Clean history for Gemini API:
     // 1. Must NEVER start with 'model' (removes any welcome greetings)

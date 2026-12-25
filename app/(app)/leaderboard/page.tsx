@@ -91,10 +91,10 @@ export default function LeaderboardPage() {
                   <img
                     src={currentUserRank.avatar}
                     alt={currentUserRank.name}
-                    className="w-13 h-13 sm:w-16 sm:h-16 rounded-2xl object-cover border-2 border-neutral-700 shadow-md"
+                    className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl object-cover border-2 border-neutral-700 shadow-md"
                   />
                 ) : (
-                  <div className="w-13 h-13 sm:w-16 sm:h-16 rounded-2xl bg-neutral-800 border-2 border-neutral-700 flex items-center justify-center font-bold text-lg sm:text-xl text-white">
+                  <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-neutral-800 border-2 border-neutral-700 flex items-center justify-center font-bold text-lg sm:text-xl text-white">
                     {currentUserRank.name ? currentUserRank.name.charAt(0).toUpperCase() : "U"}
                   </div>
                 )}
@@ -280,7 +280,7 @@ export default function LeaderboardPage() {
                   {top3.totalHours} hrs
                 </span>
                 {/* Podium Pedestal */}
-                <div className="w-full h-18 sm:h-20 md:h-24 rounded-t-2xl bg-neutral-900/70 border border-neutral-800 flex flex-col items-center justify-center">
+                <div className="w-full h-16 sm:h-20 md:h-24 rounded-t-2xl bg-neutral-900/70 border border-neutral-800 flex flex-col items-center justify-center">
                   <Medal className="w-5 h-5 sm:w-6 sm:h-6 text-amber-700 fill-amber-700 mb-0.5 sm:mb-1" />
                   <span className="text-[10px] sm:text-[11px] font-bold text-neutral-400 font-mono">3rd</span>
                 </div>
@@ -302,7 +302,73 @@ export default function LeaderboardPage() {
           </span>
         </div>
 
-        <div className="overflow-x-auto">
+        {/* Mobile Card Standings (no horizontal scroll on phones) */}
+        <div className="sm:hidden space-y-2.5">
+          {leaderboard.map((item: any) => {
+            const isCurrent =
+              session?.user &&
+              (item.userId === (session.user as any)?.id || item.username === (session.user as any)?.username);
+
+            return (
+              <div
+                key={`mob-${item.userId}`}
+                className={`p-3.5 rounded-2xl border flex items-center justify-between gap-3 ${
+                  isCurrent
+                    ? "bg-neutral-900/90 border-white/25"
+                    : "bg-neutral-900/40 border-neutral-800/80"
+                }`}
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-7 flex items-center justify-center shrink-0">
+                    {getRankBadge(item.rank)}
+                  </div>
+                  {item.avatar ? (
+                    <img
+                      src={item.avatar}
+                      alt={item.name}
+                      className="w-9 h-9 rounded-xl object-cover border border-neutral-800 shrink-0"
+                    />
+                  ) : (
+                    <div className="w-9 h-9 rounded-xl bg-neutral-800 border border-neutral-700 flex items-center justify-center font-bold text-xs text-white shrink-0">
+                      {item.name ? item.name.charAt(0).toUpperCase() : "U"}
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-bold text-white text-xs truncate">{item.name}</span>
+                      {isCurrent && (
+                        <span className="px-1.5 py-0.5 rounded bg-white text-black text-[9px] font-bold uppercase">
+                          You
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2 text-[11px] text-neutral-400 mt-0.5">
+                      <span>{item.tierBadge} {item.tier}</span>
+                      {item.streak > 0 && (
+                        <span className="text-amber-400 font-mono font-semibold flex items-center gap-0.5">
+                          <Flame className="w-3 h-3 fill-amber-500" />
+                          {item.streak}d
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="text-right shrink-0">
+                  <span className="font-mono font-bold text-white text-sm block">
+                    {item.totalHours}h
+                  </span>
+                  <span className="text-[10px] text-neutral-500 font-mono">
+                    {item.sessionsCount || 0} sess
+                  </span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Tablet & PC Full Table */}
+        <div className="hidden sm:block overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="border-b border-neutral-800 text-[10px] text-neutral-500 uppercase tracking-wider font-semibold">

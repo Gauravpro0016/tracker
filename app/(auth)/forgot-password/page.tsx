@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState, Suspense } from "react";
+import React, { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   Mail,
@@ -14,11 +15,20 @@ import {
 import { toast } from "sonner";
 
 function ForgotPasswordForm() {
+  const searchParams = useSearchParams();
   const [email, setEmail] = useState("");
+  const [websiteTrap, setWebsiteTrap] = useState("");
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [emailSent, setEmailSent] = useState(true);
   const [devResetUrl, setDevResetUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    const prefill = searchParams.get("email");
+    if (prefill && !email) {
+      setEmail(prefill);
+    }
+  }, [searchParams, email]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -32,7 +42,7 @@ function ForgotPasswordForm() {
       const res = await fetch("/api/auth/forgot-password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim().toLowerCase() }),
+        body: JSON.stringify({ email: email.trim().toLowerCase(), website: websiteTrap }),
       });
 
       const data = await res.json();
@@ -79,6 +89,16 @@ function ForgotPasswordForm() {
 
         {!submitted ? (
           <form onSubmit={handleSubmit} className="space-y-4">
+            <input
+              type="text"
+              name="website"
+              tabIndex={-1}
+              autoComplete="off"
+              aria-hidden="true"
+              value={websiteTrap}
+              onChange={(e) => setWebsiteTrap(e.target.value)}
+              className="hidden"
+            />
             <div>
               <label className="text-xs font-medium text-neutral-300 block mb-1.5">
                 Email Address

@@ -5,6 +5,8 @@ import connectToDatabase from "@/lib/mongodb";
 import PlannerItem from "@/models/PlannerItem";
 import Exam from "@/models/Exam";
 import Subject from "@/models/Subject";
+import { plannerItemSchema, examSchema } from "@/lib/validators";
+import { isValidObjectId } from "@/lib/security";
 
 export const dynamic = "force-dynamic";
 
@@ -19,23 +21,45 @@ export async function PATCH(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const body = await req.json();
+    if (!isValidObjectId(params.id)) {
+      return NextResponse.json({ error: "Invalid item ID" }, { status: 400 });
+    }
+
+    const body = await req.json().catch(() => ({}));
     await connectToDatabase();
 
-    const isExam = body.isExam;
+    const isExam = body?.isExam === true;
     if (isExam) {
+      const parsed = examSchema.partial().safeParse(body);
+      if (!parsed.success) {
+        return NextResponse.json({ error: "Invalid exam update" }, { status: 400 });
+      }
+      const updates: Record<string, any> = { ...parsed.data };
+      if (updates.subjectId && !isValidObjectId(updates.subjectId)) {
+        updates.subjectId = null;
+      }
       const exam = await Exam.findOneAndUpdate(
         { _id: params.id, userId: user._id.toString() },
-        { $set: body },
+        { $set: updates },
         { new: true }
       ).populate("subjectId", "name color icon");
+      if (!exam) return NextResponse.json({ error: "Exam not found" }, { status: 404 });
       return NextResponse.json(exam);
     } else {
+      const parsed = plannerItemSchema.partial().safeParse(body);
+      if (!parsed.success) {
+        return NextResponse.json({ error: "Invalid planner update" }, { status: 400 });
+      }
+      const updates: Record<string, any> = { ...parsed.data };
+      if (updates.subjectId && !isValidObjectId(updates.subjectId)) {
+        updates.subjectId = null;
+      }
       const item = await PlannerItem.findOneAndUpdate(
         { _id: params.id, userId: user._id.toString() },
-        { $set: body },
+        { $set: updates },
         { new: true }
       ).populate("subjectId", "name color icon");
+      if (!item) return NextResponse.json({ error: "Plan item not found" }, { status: 404 });
       return NextResponse.json(item);
     }
   } catch (error: any) {
@@ -53,6 +77,10 @@ export async function DELETE(
     const user = await getAuthenticatedUser(session);
     if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    if (!isValidObjectId(params.id)) {
+      return NextResponse.json({ error: "Invalid item ID" }, { status: 400 });
     }
 
     const { searchParams } = new URL(req.url);

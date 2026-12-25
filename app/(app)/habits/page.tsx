@@ -16,6 +16,13 @@ import {
 import { toast } from "sonner";
 import { getStorageItem, setStorageItem } from "@/lib/storage";
 
+function formatLocalYMD(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
 export default function HabitsPage() {
   const { data: session } = useSession();
   const queryClient = useQueryClient();
@@ -26,19 +33,21 @@ export default function HabitsPage() {
   const [targetDays, setTargetDays] = useState(7);
   const [habitColor, setHabitColor] = useState("#ffffff");
 
-  // Calculate current week dates (Monday to Sunday)
+  // Calculate current week dates (Monday to Sunday) in user's local calendar
   const now = new Date();
   const currentDay = now.getDay(); // 0 is Sunday, 1 is Monday
   const distanceToMonday = (currentDay + 6) % 7;
-  const monday = new Date(now.getTime() - distanceToMonday * 24 * 60 * 60 * 1000);
+  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - distanceToMonday);
+  const todayLocalStr = formatLocalYMD(now);
 
   const weekDays = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(monday.getTime() + i * 24 * 60 * 60 * 1000);
+    const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i);
+    const dateStr = formatLocalYMD(d);
     return {
       name: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][i],
-      dateStr: d.toISOString().split("T")[0],
+      dateStr,
       dayNumber: d.getDate(),
-      isToday: d.toISOString().split("T")[0] === now.toISOString().split("T")[0],
+      isToday: dateStr === todayLocalStr,
     };
   });
 
@@ -192,8 +201,81 @@ export default function HabitsPage() {
         </button>
       </div>
 
-      {/* Habit Grid Card */}
-      <div className="p-4 sm:p-6 rounded-3xl bg-neutral-950/70 border border-neutral-800 backdrop-blur-md shadow-xl overflow-x-auto touch-pan-x overscroll-x-contain">
+      {/* Mobile & Compact Tablet Habit Cards (no horizontal scroll) */}
+      <div className="md:hidden space-y-3">
+        {habits.length === 0 ? (
+          <div className="p-8 rounded-3xl bg-neutral-950/70 border border-neutral-800 text-center text-xs text-neutral-500">
+            No habits yet. Click &ldquo;+ New Habit&rdquo; to create your daily study routines!
+          </div>
+        ) : (
+          habits.map((habit: any) => {
+            const completedThisWeek = weekDays.filter((d) =>
+              isCompleted(habit._id, d.dateStr)
+            ).length;
+
+            return (
+              <div
+                key={`mob-${habit._id}`}
+                className="p-4 rounded-2xl bg-neutral-950/70 border border-neutral-800 space-y-3"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span
+                      className="w-2.5 h-2.5 rounded-full shrink-0"
+                      style={{ backgroundColor: habit.color || "#ffffff" }}
+                    />
+                    <div className="min-w-0">
+                      <p className="font-semibold text-white text-sm truncate">{habit.name}</p>
+                      <p className="text-[11px] text-neutral-400 truncate">
+                        {habit.category} • {completedThisWeek}/{habit.targetDaysPerWeek || 7} days
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => deleteHabitMutation.mutate(habit._id)}
+                    className="p-1.5 text-neutral-500 hover:text-rose-400 shrink-0"
+                    title="Delete habit"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-7 gap-1.5">
+                  {weekDays.map((d) => {
+                    const done = isCompleted(habit._id, d.dateStr);
+                    return (
+                      <button
+                        key={d.dateStr}
+                        type="button"
+                        onClick={() =>
+                          toggleHabitMutation.mutate({
+                            habitId: habit._id,
+                            date: d.dateStr,
+                            completed: done,
+                          })
+                        }
+                        className={`py-2 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all active:scale-95 ${
+                          done
+                            ? "bg-white border-white text-black font-bold"
+                            : d.isToday
+                            ? "bg-neutral-900 border-white/30 text-neutral-300"
+                            : "bg-neutral-950 border-neutral-800 text-neutral-500"
+                        }`}
+                      >
+                        <span className="text-[9px] uppercase">{d.name.slice(0, 2)}</span>
+                        <span className="text-[10px] font-mono">{d.dayNumber}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {/* Tablet & PC Habit Grid Card */}
+      <div className="hidden md:block p-5 lg:p-6 rounded-3xl bg-neutral-950/70 border border-neutral-800 backdrop-blur-md shadow-xl overflow-x-auto touch-pan-x overscroll-x-contain">
         <div className="min-w-[620px]">
           {/* Header row: Habit Title + Mon-Sun column headers */}
           <div className="grid grid-cols-12 gap-2 pb-3 mb-3 border-b border-neutral-800 text-xs font-bold text-neutral-400">

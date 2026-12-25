@@ -16,6 +16,7 @@ import {
   ArrowUpRight,
   ArrowDownRight,
   ArrowRight,
+  FileCheck2,
 } from "lucide-react";
 import { AI_COSTS } from "@/lib/credit-constants";
 
@@ -53,6 +54,7 @@ export default function CreditsUsageModal({
     { label: "AI Performance Insights", cost: AI_COSTS.ANALYTICS, icon: BarChart3 },
     { label: "Practice Quiz Generator", cost: AI_COSTS.QUIZ, icon: HelpCircle },
     { label: "Exam Study Plan Generator", cost: AI_COSTS.PLANNER, icon: Calendar },
+    { label: "Handwritten Answer Grader (PDF)", cost: AI_COSTS.ANSWER_GRADER, icon: FileCheck2 },
   ];
 
   const spentTotal = transactions

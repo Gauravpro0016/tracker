@@ -13,7 +13,9 @@ import Exam from "@/models/Exam";
 import CreditTransaction from "@/models/CreditTransaction";
 import StudyNote from "@/models/StudyNote";
 import Flashcard from "@/models/Flashcard";
+import AIHistory from "@/models/AIHistory";
 import { ensureUserReferralAndCredits, REWARDS } from "@/lib/credits";
+import { asPlainString, stripUnsafeKeys } from "@/lib/security";
 
 export const dynamic = "force-dynamic";
 
@@ -44,23 +46,30 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const body = await req.json();
+    const rawBody = await req.json().catch(() => ({}));
+    const body = stripUnsafeKeys(rawBody || {});
 
-    if (body.name !== undefined) user.name = body.name.trim();
-    if (body.username !== undefined) {
-      const cleanUsername = body.username.toLowerCase().trim();
-      if (cleanUsername && cleanUsername !== user.username) {
+    const cleanName = asPlainString(body.name, 80);
+    if (cleanName !== null && cleanName.length > 0) user.name = cleanName;
+    if (typeof body.username === "string") {
+      const cleanUsername = body.username.toLowerCase().trim().replace(/[^a-z0-9_.-]/g, "");
+      if (cleanUsername.length >= 3 && cleanUsername.length <= 32 && cleanUsername !== user.username) {
         const existing = await User.findOne({ username: cleanUsername });
         if (!existing) {
           user.username = cleanUsername;
         }
       }
     }
-    if (body.bio !== undefined) user.bio = body.bio;
-    if (body.avatar !== undefined) user.avatar = body.avatar;
-    if (body.timezone !== undefined) user.timezone = body.timezone;
-    if (body.educationLevel !== undefined) user.educationLevel = body.educationLevel;
-    if (body.targetExam !== undefined) user.targetExam = body.targetExam;
+    const cleanBio = asPlainString(body.bio, 500);
+    if (cleanBio !== null) user.bio = cleanBio;
+    const cleanAvatar = asPlainString(body.avatar, 2048);
+    if (cleanAvatar !== null) user.avatar = cleanAvatar;
+    const cleanTz = asPlainString(body.timezone, 100);
+    if (cleanTz !== null && cleanTz.length > 0) user.timezone = cleanTz;
+    const cleanEdu = asPlainString(body.educationLevel, 100);
+    if (cleanEdu !== null) user.educationLevel = cleanEdu;
+    const cleanExam = asPlainString(body.targetExam, 120);
+    if (cleanExam !== null) user.targetExam = cleanExam;
     if (body.dailyGoalMinutes !== undefined) {
       const mins = Number(body.dailyGoalMinutes);
       if (!Number.isNaN(mins) && mins >= 10 && mins <= 720) {
@@ -70,11 +79,28 @@ export async function PATCH(req: NextRequest) {
 
     let onboardingBonusAwarded = 0;
     if (body.onboardingCompleted === true && !user.onboardingCompleted) {
-      user.onboardingCompleted = true;
       await ensureUserReferralAndCredits(user);
-      if (!body.skipOnboardingBonus) {
-        user.aiCredits = (user.aiCredits ?? 0) + REWARDS.ONBOARDING_BONUS;
-        user.totalCreditsEarned = (user.totalCreditsEarned ?? 0) + REWARDS.ONBOARDING_BONUS;
+      const shouldAwardBonus = !body.skipOnboardingBonus;
+      const bonusUpdate = shouldAwardBonus
+        ? {
+            $set: { onboardingCompleted: true },
+            $inc: {
+              aiCredits: REWARDS.ONBOARDING_BONUS,
+              totalCreditsEarned: REWARDS.ONBOARDING_BONUS,
+            },
+          }
+        : { $set: { onboardingCompleted: true } };
+
+      const atomicUser = await User.findOneAndUpdate(
+        { _id: user._id, onboardingCompleted: false },
+        bonusUpdate,
+        { new: true }
+      );
+
+      user.onboardingCompleted = true;
+      if (atomicUser && shouldAwardBonus) {
+        user.aiCredits = atomicUser.aiCredits;
+        user.totalCreditsEarned = atomicUser.totalCreditsEarned;
         onboardingBonusAwarded = REWARDS.ONBOARDING_BONUS;
         await CreditTransaction.create({
           userId: user._id,
@@ -87,19 +113,59 @@ export async function PATCH(req: NextRequest) {
       user.onboardingCompleted = Boolean(body.onboardingCompleted);
     }
 
-    if (body.theme !== undefined) {
+    if (body.theme !== undefined && typeof body.theme === "object" && body.theme !== null) {
       const existingTheme = user.theme && typeof (user.theme as any).toObject === "function"
         ? (user.theme as any).toObject()
         : user.theme || {};
-      user.theme = { ...existingTheme, ...body.theme };
+      const nextTheme: Record<string, any> = { ...existingTheme };
+      const strFields = ["preset", "backgroundColor", "textColor", "accentColor", "borderColor", "cardColor", "fontChoice", "timerFontSize"] as const;
+      for (const k of strFields) {
+        const val = asPlainString(body.theme[k], 64);
+        if (val !== null) nextTheme[k] = val;
+      }
+      if (body.theme.borderRadius !== undefined) {
+        const br = Number(body.theme.borderRadius);
+        if (!Number.isNaN(br)) nextTheme.borderRadius = Math.max(0, Math.min(32, br));
+      }
+      if (body.theme.clockFormat === "12h" || body.theme.clockFormat === "24h") {
+        nextTheme.clockFormat = body.theme.clockFormat;
+      }
+      if (body.theme.digitStyle === "normal" || body.theme.digitStyle === "flip") {
+        nextTheme.digitStyle = body.theme.digitStyle;
+      }
+      for (const boolKey of ["showSeconds", "snowfallEnabled", "christmasMode", "newYearMode"] as const) {
+        if (typeof body.theme[boolKey] === "boolean") {
+          nextTheme[boolKey] = body.theme[boolKey];
+        }
+      }
+      user.theme = nextTheme as any;
       user.markModified("theme");
     }
 
-    if (body.wallpaper !== undefined) {
+    if (body.wallpaper !== undefined && typeof body.wallpaper === "object" && body.wallpaper !== null) {
       const existingWallpaper = user.wallpaper && typeof (user.wallpaper as any).toObject === "function"
         ? (user.wallpaper as any).toObject()
         : user.wallpaper || {};
-      user.wallpaper = { ...existingWallpaper, ...body.wallpaper };
+      const nextWallpaper: Record<string, any> = { ...existingWallpaper };
+      if (["color", "gradient", "preset", "image", "video", "youtube"].includes(body.wallpaper.type)) {
+        nextWallpaper.type = body.wallpaper.type;
+      }
+      if (typeof body.wallpaper.url === "string") {
+        const trimmedUrl = body.wallpaper.url.trim();
+        const lowerUrl = trimmedUrl.toLowerCase();
+        if (!lowerUrl.startsWith("javascript:") && !lowerUrl.startsWith("vbscript:") && !lowerUrl.startsWith("data:text/")) {
+          nextWallpaper.url = trimmedUrl.slice(0, 2000000);
+        }
+      }
+      if (body.wallpaper.overlayOpacity !== undefined) {
+        const op = Number(body.wallpaper.overlayOpacity);
+        if (!Number.isNaN(op)) nextWallpaper.overlayOpacity = Math.max(0, Math.min(1, op));
+      }
+      if (body.wallpaper.blurAmount !== undefined) {
+        const bl = Number(body.wallpaper.blurAmount);
+        if (!Number.isNaN(bl)) nextWallpaper.blurAmount = Math.max(0, Math.min(30, bl));
+      }
+      user.wallpaper = nextWallpaper as any;
       user.markModified("wallpaper");
     }
 
@@ -156,6 +222,7 @@ export async function DELETE() {
       CreditTransaction.deleteMany({ userId: uid }),
       StudyNote.deleteMany({ userId: uid }),
       Flashcard.deleteMany({ userId: uid }),
+      AIHistory.deleteMany({ userId: uid }),
     ]);
 
     return NextResponse.json({ message: "Account deleted successfully" });

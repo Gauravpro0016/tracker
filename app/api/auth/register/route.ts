@@ -10,10 +10,28 @@ import {
   applyReferralCode,
   REWARDS,
 } from "@/lib/credits";
+import {
+  enforceRateLimit,
+  rateLimitResponse,
+  isHoneypotTriggered,
+} from "@/lib/rate-limit";
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
+    const rate = enforceRateLimit(req, {
+      keyPrefix: "auth:register",
+      limit: 6,
+      windowMs: 15 * 60 * 1000,
+    });
+    if (!rate.allowed) {
+      return rateLimitResponse(rate, "Too many signup attempts. Please wait a few minutes.");
+    }
+
+    const body = await req.json().catch(() => ({}));
+    if (isHoneypotTriggered(body)) {
+      return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+    }
+
     const parsed = registerSchema.safeParse(body);
 
     if (!parsed.success) {

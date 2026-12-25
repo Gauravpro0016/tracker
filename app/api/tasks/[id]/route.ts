@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { getAuthenticatedUser } from "@/lib/auth-user";
 import connectToDatabase from "@/lib/mongodb";
 import Task from "@/models/Task";
+import { isValidObjectId, asPlainString } from "@/lib/security";
 
 export const dynamic = "force-dynamic";
 
@@ -17,12 +18,30 @@ export async function PATCH(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const body = await req.json();
+    if (!isValidObjectId(params.id)) {
+      return NextResponse.json({ error: "Invalid task ID" }, { status: 400 });
+    }
+
+    const body = await req.json().catch(() => ({}));
+    const updates: Record<string, any> = {};
+    const textVal = asPlainString(body.text, 300);
+    if (textVal !== null && textVal.length > 0) updates.text = textVal;
+    if (typeof body.completed === "boolean") updates.completed = body.completed;
+    if (body.subjectId === null) {
+      updates.subjectId = null;
+    } else if (isValidObjectId(body.subjectId)) {
+      updates.subjectId = body.subjectId;
+    }
+
+    if (Object.keys(updates).length === 0) {
+      return NextResponse.json({ error: "No valid task updates provided" }, { status: 400 });
+    }
+
     await connectToDatabase();
 
     const task = await Task.findOneAndUpdate(
       { _id: params.id, userId: user._id.toString() },
-      { $set: body },
+      { $set: updates },
       { new: true }
     );
 
@@ -46,6 +65,10 @@ export async function DELETE(
     const user = await getAuthenticatedUser(session);
     if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    if (!isValidObjectId(params.id)) {
+      return NextResponse.json({ error: "Invalid task ID" }, { status: 400 });
     }
 
     await connectToDatabase();

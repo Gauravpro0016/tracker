@@ -1,8 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
+import { getAuthenticatedUser } from "@/lib/auth-user";
 import { v2 as cloudinary } from "cloudinary";
 
 export const dynamic = "force-dynamic";
+
+const SAFE_FOLDER_REGEX = /^focusdesk(\/[a-z0-9_-]{1,40})?$/i;
+const MAX_UPLOAD_BYTES = 50 * 1024 * 1024; // 50MB
+
+function sanitizeFolder(raw: unknown): string {
+  if (typeof raw !== "string") return "focusdesk";
+  const trimmed = raw.trim();
+  return SAFE_FOLDER_REGEX.test(trimmed) ? trimmed : "focusdesk";
+}
 
 cloudinary.config({
   cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
@@ -13,7 +23,8 @@ cloudinary.config({
 export async function POST(req: NextRequest) {
   try {
     const session = await auth();
-    if (!session?.user?.id) {
+    const user = await getAuthenticatedUser(session);
+    if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
@@ -34,10 +45,23 @@ export async function POST(req: NextRequest) {
     if (contentType.includes("multipart/form-data")) {
       const formData = await req.formData();
       const file = formData.get("file") as File | null;
-      const folder = (formData.get("folder") as string) || "focusdesk";
+      const folder = sanitizeFolder(formData.get("folder"));
 
       if (!file) {
         return NextResponse.json({ error: "No file provided" }, { status: 400 });
+      }
+      if (file.size > MAX_UPLOAD_BYTES) {
+        return NextResponse.json({ error: "File exceeds 50MB limit" }, { status: 400 });
+      }
+      const mime = (file.type || "").toLowerCase();
+      if (
+        mime &&
+        !mime.startsWith("image/") &&
+        !mime.startsWith("video/") &&
+        !mime.startsWith("audio/") &&
+        mime !== "application/pdf"
+      ) {
+        return NextResponse.json({ error: "Unsupported file type" }, { status: 400 });
       }
 
       const bytes = await file.arrayBuffer();
@@ -66,7 +90,7 @@ export async function POST(req: NextRequest) {
 
     // 2. JSON Signature Generation for Client-Side Direct Uploads
     const body = await req.json().catch(() => ({}));
-    const folder = body.folder || "focusdesk";
+    const folder = sanitizeFolder(body.folder);
     const timestamp = Math.round(new Date().getTime() / 1000);
 
     const paramsToSign = {

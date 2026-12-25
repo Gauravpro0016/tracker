@@ -221,6 +221,44 @@ export default function NotesWorkspacePage() {
     }
   };
 
+  const handleDuplicateNote = async (note: StudyNoteData) => {
+    const payload = {
+      title: `${note.title || "Untitled Note"} (Copy)`,
+      icon: note.icon || "📝",
+      subject: note.subject || "General",
+      pinned: false,
+      blocks: note.blocks.map((b) => ({
+        ...b,
+        id: makeBlockId(),
+      })),
+    };
+
+    if (!session?.user) {
+      const created: StudyNoteData = {
+        _id: `note_${Date.now()}`,
+        ...payload,
+      };
+      const next = [created, ...notes];
+      setNotes(next);
+      setSelectedNoteId(created._id);
+      persistGuestNotes(next);
+      toast.success("Page duplicated");
+      return;
+    }
+
+    const res = await fetch("/api/notes", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (res.ok) {
+      const created: StudyNoteData = await res.json();
+      setNotes((prev) => [created, ...prev]);
+      setSelectedNoteId(created._id);
+      toast.success("Page duplicated");
+    }
+  };
+
   const handleCreateCard = async (card: {
     deck: string;
     front: string;
@@ -401,6 +439,7 @@ export default function NotesWorkspacePage() {
           onCreateNote={handleCreateNote}
           onUpdateNote={handleUpdateNote}
           onDeleteNote={handleDeleteNote}
+          onDuplicateNote={handleDuplicateNote}
           onGenerateFlashcards={handleGenerateFlashcards}
         />
       ) : (

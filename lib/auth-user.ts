@@ -26,14 +26,16 @@ export async function getAuthenticatedUser(session: any): Promise<IUser | null> 
   // 3. Auto-provision if authenticated (e.g. Google OAuth or fresh user) but record not in DB yet
   if (!user && session.user.email) {
     const baseName = session.user.name || "Focus User";
-    const username =
-      baseName.toLowerCase().replace(/[^a-z0-9]/g, "") +
-      Math.floor(1000 + Math.random() * 9000);
+    const cleanBase = baseName.toLowerCase().replace(/[^a-z0-9]/g, "") || "scholar";
+    const username = `${cleanBase}${Math.floor(1000 + Math.random() * 9000)}`;
     user = await User.create({
       name: baseName,
       email: session.user.email.toLowerCase(),
       username,
       avatar: session.user.image || "",
+      aiCredits: 50,
+      totalCreditsEarned: 50,
+      onboardingCompleted: false,
     });
   }
 

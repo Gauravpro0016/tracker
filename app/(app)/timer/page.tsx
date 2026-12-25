@@ -5,6 +5,7 @@ import { useSession } from "next-auth/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useTimerStore } from "@/store/timerStore";
+import { useMusicStore } from "@/store/musicStore";
 import ModeTabs from "@/components/timer/ModeTabs";
 import TimerDisplay from "@/components/timer/TimerDisplay";
 import TimerControls from "@/components/timer/TimerControls";
@@ -14,7 +15,9 @@ import SubjectTaskBar from "@/components/timer/SubjectTaskBar";
 import TimerTodoList from "@/components/timer/TimerTodoList";
 import ManualSessionModal from "@/components/timer/ManualSessionModal";
 import FullScreenTimerOverlay from "@/components/timer/FullScreenTimerOverlay";
+import FocusGardenWidget from "@/components/timer/FocusGardenWidget";
 import { requestNotificationPermission } from "@/lib/sound";
+import { formatTime } from "@/lib/utils";
 import { saveStudySession } from "@/lib/save-session";
 import Link from "next/link";
 import { Sparkles } from "lucide-react";
@@ -25,6 +28,8 @@ export default function TimerPage() {
   const queryClient = useQueryClient();
   const {
     mode,
+    pomodoroPhase,
+    targetSeconds,
     isRunning,
     startTime,
     accumulatedSeconds,
@@ -32,13 +37,16 @@ export default function TimerPage() {
     currentSubjectId,
     currentTask,
     sessionStartedAt,
+    eyeCareEnabled,
     tick,
     reset,
     isFullscreen,
   } = useTimerStore();
 
   const [tickCounter, setTickCounter] = useState(0);
+  const currentTrack = useMusicStore((s) => s.currentTrack);
   const timerContainerRef = React.useRef<HTMLDivElement>(null);
+  const lastEyeCareMinuteRef = React.useRef<number>(0);
 
   useEffect(() => {
     if (timerContainerRef.current) {
@@ -85,6 +93,48 @@ export default function TimerPage() {
     }
   }, [mode, isRunning, startTime, accumulatedSeconds, secondsLeft, tickCounter]);
 
+  const elapsedFocusSeconds = useMemo(() => {
+    if (mode === "stopwatch") return displaySeconds;
+    const total = Math.max(0, targetSeconds - displaySeconds);
+    return total;
+  }, [mode, targetSeconds, displaySeconds]);
+
+  // Live Browser Tab Title Countdown + 20-20-20 Eye Care Reminder
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    if (!isRunning) {
+      document.title = "Focus Timer | FocusDesk — Focus Better, Achieve Better";
+      return;
+    }
+    const label =
+      mode === "pomodoro"
+        ? pomodoroPhase === "focus"
+          ? "Focus"
+          : "Break"
+        : mode === "countdown"
+        ? "Countdown"
+        : "Stopwatch";
+    document.title = `${formatTime(displaySeconds, true)} • ${label} | FocusDesk`;
+
+    if (eyeCareEnabled) {
+      const elapsedMins = Math.floor(elapsedFocusSeconds / 60);
+      if (elapsedMins > 0 && elapsedMins % 20 === 0 && lastEyeCareMinuteRef.current !== elapsedMins) {
+        lastEyeCareMinuteRef.current = elapsedMins;
+        toast.info("👁️ 20-20-20 Eye Care: Look 20 feet away for 20 seconds!", {
+          duration: 8000,
+        });
+      }
+    }
+  }, [isRunning, displaySeconds, mode, pomodoroPhase, eyeCareEnabled, elapsedFocusSeconds]);
+
+  useEffect(() => {
+    return () => {
+      if (typeof document !== "undefined") {
+        document.title = "FocusDesk — Focus Better, Achieve Better | Study Tracker & AI Coach";
+      }
+    };
+  }, []);
+
   // Handle manual saving of stopwatch session (or manual finish)
   const handleSaveStopwatch = () => {
     const duration = displaySeconds;
@@ -128,7 +178,7 @@ export default function TimerPage() {
   return (
     <div
       ref={timerContainerRef}
-      className="flex flex-col items-center justify-between w-full h-full max-h-[calc(100dvh-4.25rem)] sm:max-h-none sm:min-h-[calc(100vh-8rem)] py-1 sm:py-2 overflow-hidden sm:overflow-visible"
+      className="flex flex-col items-center justify-between w-full min-h-[calc(100dvh-4.25rem)] sm:min-h-[calc(100vh-8rem)] py-1 sm:py-2 overflow-y-auto sm:overflow-visible"
     >
       {/* Top bar: Mode tabs + settings */}
       <div className="w-full flex items-center justify-between max-w-xl mx-auto px-1 sm:px-2 shrink-0">
@@ -153,6 +203,9 @@ export default function TimerPage() {
         <div className="mt-2 sm:mt-5 w-full shrink-0">
           <SubjectTaskBar />
         </div>
+
+        {/* Focus Garden Tree, Strict Guard, 20-20-20 & Session Rating */}
+        <FocusGardenWidget elapsedFocusSeconds={elapsedFocusSeconds} />
       </div>
 
       {/* Embedded Focus Tasks Checklist (compact bottom bar on mobile, full card on desktop) */}
@@ -175,7 +228,9 @@ export default function TimerPage() {
       {/* Quick AI Study Coach Floating Button */}
       <Link
         href="/ai"
-        className="fixed bottom-14 sm:bottom-5 right-3 sm:right-6 z-30 flex items-center gap-2 px-3.5 py-2 rounded-full bg-neutral-950/90 hover:bg-neutral-900 text-neutral-200 hover:text-white border border-white/[0.1] shadow-xl backdrop-blur-xl text-xs font-medium transition-colors"
+        className={`${
+          currentTrack ? "hidden sm:flex" : "flex"
+        } fixed bottom-16 sm:bottom-5 right-3 sm:right-6 z-30 items-center gap-2 px-3.5 py-2 rounded-full bg-neutral-950/90 hover:bg-neutral-900 text-neutral-200 hover:text-white border border-white/[0.1] shadow-xl backdrop-blur-xl text-xs font-medium transition-colors`}
         title="Open AI Study Coach & Problem Solver"
       >
         <Sparkles className="w-3.5 h-3.5 text-neutral-400" />

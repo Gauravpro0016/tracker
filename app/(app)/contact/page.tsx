@@ -35,6 +35,7 @@ export default function ContactSupportPage() {
   const [email, setEmail] = useState("");
   const [subject, setSubject] = useState("General Inquiry");
   const [message, setMessage] = useState("");
+  const [websiteTrap, setWebsiteTrap] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
 
@@ -73,6 +74,7 @@ export default function ContactSupportPage() {
           email: email.trim().toLowerCase(),
           subject: subject.trim(),
           message: message.trim(),
+          website: websiteTrap,
         }),
       });
 
@@ -120,7 +122,7 @@ export default function ContactSupportPage() {
 
         <div className="flex items-center gap-3 shrink-0">
           <div className="px-4 py-3 rounded-2xl bg-neutral-900/80 border border-neutral-800 text-center">
-            <span className="text-xs font-bold text-emerald-400 block flex items-center justify-center gap-1">
+            <span className="text-xs font-bold text-emerald-400 flex items-center justify-center gap-1">
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
               Active
             </span>
@@ -164,6 +166,16 @@ export default function ContactSupportPage() {
               </div>
             ) : (
               <form onSubmit={handleSubmit} className="space-y-5">
+                <input
+                  type="text"
+                  name="website"
+                  tabIndex={-1}
+                  autoComplete="off"
+                  aria-hidden="true"
+                  value={websiteTrap}
+                  onChange={(e) => setWebsiteTrap(e.target.value)}
+                  className="hidden"
+                />
                 <div className="border-b border-neutral-800/80 pb-3">
                   <h3 className="text-base font-bold text-white">Send Us a Message</h3>
                   <p className="text-xs text-neutral-400">
@@ -204,7 +216,7 @@ export default function ContactSupportPage() {
                 {/* Name & Email */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="text-xs font-semibold text-neutral-400 block mb-1.5 flex items-center gap-1.5">
+                    <label className="text-xs font-semibold text-neutral-400 mb-1.5 flex items-center gap-1.5">
                       <User className="w-3.5 h-3.5 text-neutral-500" />
                       <span>Your Name</span>
                     </label>
@@ -219,7 +231,7 @@ export default function ContactSupportPage() {
                   </div>
 
                   <div>
-                    <label className="text-xs font-semibold text-neutral-400 block mb-1.5 flex items-center gap-1.5">
+                    <label className="text-xs font-semibold text-neutral-400 mb-1.5 flex items-center gap-1.5">
                       <Mail className="w-3.5 h-3.5 text-neutral-500" />
                       <span>Email Address</span>
                     </label>

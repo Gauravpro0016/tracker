@@ -6,6 +6,7 @@ import Goal from "@/models/Goal";
 import StudySession from "@/models/StudySession";
 import Subject from "@/models/Subject";
 import { goalSchema } from "@/lib/validators";
+import { isValidObjectId } from "@/lib/security";
 import mongoose from "mongoose";
 
 export const dynamic = "force-dynamic";
@@ -118,12 +119,17 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Validation error", details: parsed.error.format() }, { status: 400 });
     }
 
+    const validSubjectId =
+      parsed.data.subjectId && isValidObjectId(parsed.data.subjectId)
+        ? parsed.data.subjectId
+        : null;
+
     void Subject;
     await connectToDatabase();
     const goal = await Goal.create({
       userId: user._id.toString(),
       title: parsed.data.title,
-      subjectId: parsed.data.subjectId || null,
+      subjectId: validSubjectId,
       type: parsed.data.type,
       targetHours: parsed.data.targetHours,
       active: parsed.data.active ?? true,

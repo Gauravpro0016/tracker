@@ -5,6 +5,7 @@ export const AI_COSTS = {
   ANALYTICS: 3,
   QUIZ: 4,
   PLANNER: 5,
+  ANSWER_GRADER: 6,
 } as const;
 
 export const REWARDS = {

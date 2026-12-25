@@ -9,6 +9,7 @@ import Task from "@/models/Task";
 import HabitLog from "@/models/HabitLog";
 import { calculateStreaks } from "@/lib/streak";
 import { isSmtpConfigured, sendWeeklyReportEmail } from "@/lib/mailer";
+import { enforceRateLimit, rateLimitResponse } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -46,6 +47,9 @@ async function generateWeeklyReportData(user: any, weekOffset: number) {
   prevWeekStart.setDate(weekStart.getDate() - 7);
   const prevWeekEnd = new Date(weekStart.getTime() - 1);
 
+  const weekStartStr = weekStart.toLocaleDateString("en-CA", { timeZone: userTimezone });
+  const weekEndStr = weekEnd.toLocaleDateString("en-CA", { timeZone: userTimezone });
+
   const [allUserSessions, weekSessions, prevWeekSessions, completedTasksCount, habitCheckinsCount] =
     await Promise.all([
       StudySession.find({ userId: userObjectId }, { startedAt: 1, durationSeconds: 1 }).lean(),
@@ -71,8 +75,8 @@ async function generateWeeklyReportData(user: any, weekOffset: number) {
         userId: userObjectId,
         completed: true,
         date: {
-          $gte: weekStart.toISOString().split("T")[0],
-          $lte: weekEnd.toISOString().split("T")[0],
+          $gte: weekStartStr,
+          $lte: weekEndStr,
         },
       }),
     ]);
@@ -245,8 +249,8 @@ async function generateWeeklyReportData(user: any, weekOffset: number) {
   return {
     weekOffset,
     weekLabel,
-    startDate: weekStart.toISOString().split("T")[0],
-    endDate: weekEnd.toISOString().split("T")[0],
+    startDate: weekStartStr,
+    endDate: weekEndStr,
     totalHours,
     totalMinutes: Math.round(totalSeconds / 60),
     totalSessions,
@@ -297,6 +301,13 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    const rate = enforceRateLimit(req, {
+      keyPrefix: "reports:email",
+      limit: 5,
+      windowMs: 15 * 60 * 1000,
+    });
+    if (!rate.allowed) return rateLimitResponse(rate);
+
     const session = await auth();
     const user = await getAuthenticatedUser(session);
     if (!user) {
@@ -314,14 +325,15 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json().catch(() => ({}));
-    const weekOffset = Math.max(0, Math.min(52, Number(body.weekOffset || 0)));
+    const rawOffset = Number(body.weekOffset ?? 0);
+    const weekOffset = Number.isNaN(rawOffset) ? 0 : Math.max(0, Math.min(52, Math.trunc(rawOffset)));
 
     await connectToDatabase();
     void Subject;
 
     const report = await generateWeeklyReportData(user, weekOffset);
-    const origin =
-      req.nextUrl.origin || process.env.NEXTAUTH_URL || "https://focusdesk.app";
+    const configuredBase = (process.env.NEXTAUTH_URL || "").trim().replace(/\/+$/, "");
+    const origin = configuredBase || req.nextUrl.origin || "https://focusdesk.app";
 
     const result = await sendWeeklyReportEmail({
       to: user.email,

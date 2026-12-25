@@ -7,14 +7,14 @@ import gsap from "gsap";
  */
 function getValidElements(targets: any): HTMLElement[] {
   if (!targets) return [];
-  if (Array.isArray(targets)) {
-    return targets.filter(
+  if (typeof targets === "object" && "nodeType" in targets && targets.nodeType === 1) {
+    return [targets as HTMLElement];
+  }
+  if (Array.isArray(targets) || (typeof targets === "object" && typeof targets.length === "number")) {
+    return Array.from(targets as Iterable<any>).filter(
       (el): el is HTMLElement =>
         Boolean(el && typeof el === "object" && "nodeType" in el && el.nodeType === 1)
     );
-  }
-  if (typeof targets === "object" && "nodeType" in targets && targets.nodeType === 1) {
-    return [targets];
   }
   return [];
 }

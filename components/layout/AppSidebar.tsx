@@ -24,6 +24,8 @@ import {
   FileBarChart,
   FileText,
   Music,
+  Wrench,
+  FileCheck2,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -59,7 +61,7 @@ function AppSidebar({ mobileOpen, setMobileOpen }: SidebarProps) {
 
   // Sync live user profile data for immediate avatar & name updates
   const { data: userProfile } = useQuery({
-    queryKey: ["userProfile"],
+    queryKey: ["userProfile", session?.user?.email],
     queryFn: async () => {
       const res = await fetch("/api/user");
       if (!res.ok) return null;
@@ -85,8 +87,10 @@ function AppSidebar({ mobileOpen, setMobileOpen }: SidebarProps) {
       items: [
         { label: "Timer", href: "/timer", icon: Timer, highlight: isRunning },
         { label: "AI Coach", href: "/ai", icon: Sparkles, badge: "AI" },
+        { label: "Answer Grader", href: "/grader", icon: FileCheck2, badge: "PDF" },
         { label: "Study Notes", href: "/notes", icon: FileText },
         { label: "Planner", href: "/planner", icon: Calendar },
+        { label: "Study Lab", href: "/tools", icon: Wrench, badge: "Tools" },
         { label: "Habits", href: "/habits", icon: CheckSquare },
         { label: "Goals", href: "/goals", icon: Target },
       ],
@@ -128,7 +132,7 @@ function AppSidebar({ mobileOpen, setMobileOpen }: SidebarProps) {
 
       {/* Sidebar Container */}
       <aside
-        className={`fixed top-0 bottom-0 left-0 z-40 bg-[#050507]/95 backdrop-blur-xl border-r border-white/[0.06] transition-all duration-300 flex flex-col justify-between ${
+        className={`fixed top-0 bottom-0 left-0 z-40 print:hidden bg-[#050508]/90 backdrop-blur-2xl border-r border-white/[0.08] shadow-[12px_0_40px_rgba(0,0,0,0.45)] transition-all duration-300 flex flex-col justify-between ${
           collapsed ? "lg:w-20 w-64 max-w-[85vw]" : "w-64 max-w-[85vw]"
         } ${
           mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
@@ -137,22 +141,22 @@ function AppSidebar({ mobileOpen, setMobileOpen }: SidebarProps) {
         {/* Top: Logo & Grouped Navigation */}
         <div className="flex-1 flex flex-col min-h-0">
           <div
-            className={`h-14 flex items-center border-b border-white/[0.06] shrink-0 ${
+            className={`h-14 flex items-center border-b border-white/[0.08] shrink-0 ${
               isCompact ? "justify-center px-2" : "justify-between px-4"
             }`}
           >
             <Link
               href="/"
-              className="flex items-center gap-2.5 overflow-hidden"
+              className="flex items-center gap-2.5 overflow-hidden group"
               onClick={() => setMobileOpen(false)}
             >
-              <BrandLogo className="w-8 h-8 rounded-xl shrink-0" />
+              <BrandLogo className="w-8 h-8 rounded-xl shrink-0 ring-1 ring-white/15 group-hover:ring-white/30 transition-all" />
               {!isCompact && (
                 <div className="flex flex-col leading-tight">
                   <span className="font-semibold tracking-tight text-white text-[15px]">
                     FocusDesk
                   </span>
-                  <span className="text-[10px] text-neutral-500 tracking-widest uppercase">
+                  <span className="text-[10px] text-cyan-400/80 tracking-widest uppercase font-medium">
                     Study OS
                   </span>
                 </div>
@@ -225,13 +229,13 @@ function AppSidebar({ mobileOpen, setMobileOpen }: SidebarProps) {
                           : "gap-2.5 px-2.5 py-2"
                       } ${
                         isActive
-                          ? "bg-white/[0.09] text-white font-semibold border border-white/10 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)]"
-                          : "text-neutral-400 font-medium border border-transparent hover:text-neutral-100 hover:bg-neutral-900/60"
+                          ? "bg-gradient-to-r from-white/[0.12] to-white/[0.04] text-white font-semibold border border-white/15 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.12),0_4px_16px_rgba(0,0,0,0.3)]"
+                          : "text-neutral-400 font-medium border border-transparent hover:text-neutral-100 hover:bg-white/[0.05]"
                       }`}
                     >
                       {/* Crisp left indicator for active item in expanded view */}
                       {isActive && !isCompact && (
-                        <span className="absolute left-0 top-2 bottom-2 w-0.5 rounded-r-full bg-white" />
+                        <span className="absolute left-0 top-2 bottom-2 w-0.5 rounded-r-full bg-gradient-to-b from-cyan-400 to-violet-400" />
                       )}
 
                       <Icon

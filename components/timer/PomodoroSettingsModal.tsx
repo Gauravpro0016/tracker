@@ -243,7 +243,7 @@ function PomodoroSettingsModal() {
                 </div>
 
                 {/* Size Presets */}
-                <div className="grid grid-cols-5 gap-1.5">
+                <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
                   {TIMER_FONT_PRESETS.map((preset) => {
                     const isSelected = Math.abs(numericRem - parseFloat(preset.value)) < 0.3;
                     return (

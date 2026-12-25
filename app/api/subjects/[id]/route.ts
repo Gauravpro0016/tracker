@@ -4,6 +4,7 @@ import { getAuthenticatedUser } from "@/lib/auth-user";
 import connectToDatabase from "@/lib/mongodb";
 import Subject from "@/models/Subject";
 import { subjectSchema } from "@/lib/validators";
+import { isValidObjectId } from "@/lib/security";
 
 export const dynamic = "force-dynamic";
 
@@ -18,10 +19,18 @@ export async function PATCH(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const body = await req.json();
+    if (!isValidObjectId(params.id)) {
+      return NextResponse.json({ error: "Invalid subject ID" }, { status: 400 });
+    }
+
+    const body = await req.json().catch(() => ({}));
     const parsed = subjectSchema.partial().safeParse(body);
     if (!parsed.success) {
       return NextResponse.json({ error: "Validation error" }, { status: 400 });
+    }
+
+    if (!isValidObjectId(params.id)) {
+      return NextResponse.json({ error: "Invalid subject ID" }, { status: 400 });
     }
 
     await connectToDatabase();
@@ -51,6 +60,10 @@ export async function DELETE(
     const user = await getAuthenticatedUser(session);
     if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    if (!isValidObjectId(params.id)) {
+      return NextResponse.json({ error: "Invalid subject ID" }, { status: 400 });
     }
 
     await connectToDatabase();

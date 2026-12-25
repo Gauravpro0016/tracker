@@ -4,6 +4,7 @@ import { getAuthenticatedUser } from "@/lib/auth-user";
 import connectToDatabase from "@/lib/mongodb";
 import Flashcard from "@/models/Flashcard";
 import { calculateNextReview, ReviewRating } from "@/lib/study-notes";
+import { isValidObjectId } from "@/lib/security";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +20,9 @@ export async function PATCH(
     }
 
     const { id } = await context.params;
+    if (!isValidObjectId(id)) {
+      return NextResponse.json({ error: "Invalid flashcard ID" }, { status: 400 });
+    }
     const body = await req.json().catch(() => ({}));
 
     await connectToDatabase();
@@ -77,6 +81,9 @@ export async function DELETE(
     }
 
     const { id } = await context.params;
+    if (!isValidObjectId(id)) {
+      return NextResponse.json({ error: "Invalid flashcard ID" }, { status: 400 });
+    }
     await connectToDatabase();
 
     const deleted = await Flashcard.findOneAndDelete({

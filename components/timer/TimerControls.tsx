@@ -1,8 +1,9 @@
 "use client";
 
 import React from "react";
-import { Play, Pause, RotateCcw, Save, Maximize } from "lucide-react";
+import { Play, Pause, RotateCcw, Save, Maximize, Plus, SkipForward } from "lucide-react";
 import { useTimerStore } from "@/store/timerStore";
+import { toast } from "sonner";
 
 interface TimerControlsProps {
   onSaveSession?: () => void;
@@ -16,9 +17,12 @@ function TimerControls({ onSaveSession }: TimerControlsProps) {
     pause,
     resume,
     reset,
+    extendTime,
+    skipPhase,
     startTime,
     accumulatedSeconds,
     mode,
+    pomodoroPhase,
     setIsFullscreen,
   } = useTimerStore();
 
@@ -69,6 +73,37 @@ function TimerControls({ onSaveSession }: TimerControlsProps) {
           >
             <Pause className="w-4 h-4 sm:w-5 sm:h-5 fill-black" />
             <span>Pause</span>
+          </button>
+        )}
+
+        {/* +5m Quick Extend Button (Countdown & Pomodoro) */}
+        {(mode === "countdown" || mode === "pomodoro") && (
+          <button
+            onClick={() => {
+              extendTime(300);
+              toast.success("+5m added to session");
+            }}
+            className="p-2.5 sm:px-3.5 sm:py-3.5 rounded-2xl bg-neutral-900/80 hover:bg-neutral-800 text-neutral-300 hover:text-white border border-neutral-800 transition-all active:scale-95 flex items-center gap-1 font-medium text-xs sm:text-sm shrink-0"
+            title="Add 5 minutes (+5m)"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>5m</span>
+          </button>
+        )}
+
+        {/* Skip Break / Skip Phase (Pomodoro) */}
+        {mode === "pomodoro" && (
+          <button
+            onClick={() => {
+              const nextMsg = pomodoroPhase === "focus" ? "Skipped to Break" : "Skipped Break — Focus Ready";
+              skipPhase();
+              toast.info(nextMsg);
+            }}
+            className="p-2.5 sm:px-3.5 sm:py-3.5 rounded-2xl bg-neutral-900/80 hover:bg-neutral-800 text-neutral-300 hover:text-white border border-neutral-800 transition-all active:scale-95 flex items-center gap-1 font-medium text-xs sm:text-sm shrink-0"
+            title={pomodoroPhase === "focus" ? "Skip to break" : "Skip break back to focus"}
+          >
+            <SkipForward className="w-3.5 h-3.5" />
+            <span className="hidden md:inline">Skip</span>
           </button>
         )}
 

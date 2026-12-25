@@ -2,7 +2,7 @@ import mongoose, { Schema, Document, Model } from "mongoose";
 
 export interface IAIHistory extends Document {
   userId: mongoose.Types.ObjectId;
-  type: "chat" | "planner" | "quiz" | "analytics";
+  type: "chat" | "planner" | "quiz" | "analytics" | "grader";
   title: string;
   summary?: string;
   data: any;
@@ -15,7 +15,7 @@ const AIHistorySchema = new Schema<IAIHistory>(
     userId: { type: Schema.Types.ObjectId, ref: "User", required: true, index: true },
     type: {
       type: String,
-      enum: ["chat", "planner", "quiz", "analytics"],
+      enum: ["chat", "planner", "quiz", "analytics", "grader"],
       required: true,
       index: true,
     },

@@ -3,18 +3,29 @@ import { getGeminiClient, GeneratedQuiz, fileToGenerativePart, runGeminiWithFall
 import { auth } from "@/lib/auth";
 import { getAuthenticatedUser } from "@/lib/auth-user";
 import { AI_COSTS, checkUserCredits, consumeAICredits } from "@/lib/credits";
+import { enforceRateLimit, rateLimitResponse } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
-    const {
-      topic = "General Science & Logic",
-      difficulty = "medium",
-      questionCount = 5,
-      image,
-    } = body;
+    const rate = enforceRateLimit(req, {
+      keyPrefix: "ai:quiz",
+      limit: 15,
+      windowMs: 5 * 60 * 1000,
+    });
+    if (!rate.allowed) return rateLimitResponse(rate);
+
+    const body = await req.json().catch(() => ({}));
+    const topic =
+      typeof body.topic === "string" && body.topic.trim()
+        ? body.topic.trim().slice(0, 200)
+        : "General Science & Logic";
+    const difficulty =
+      body.difficulty === "easy" || body.difficulty === "hard" ? body.difficulty : "medium";
+    const parsedCount = Number(body.questionCount);
+    const questionCount = Number.isNaN(parsedCount) ? 5 : Math.max(1, Math.min(15, Math.round(parsedCount)));
+    const image = body.image;
 
     const gemini = getGeminiClient();
     const session = await auth();

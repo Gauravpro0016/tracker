@@ -3,6 +3,9 @@ import { auth } from "@/lib/auth";
 import { getAuthenticatedUser } from "@/lib/auth-user";
 import connectToDatabase from "@/lib/mongodb";
 import AIHistory from "@/models/AIHistory";
+import { isValidObjectId, asPlainString, stripUnsafeKeys } from "@/lib/security";
+
+const ALLOWED_HISTORY_TYPES = new Set(["chat", "planner", "quiz", "analytics", "grader"]);
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +24,9 @@ export async function GET(req: NextRequest) {
     await connectToDatabase();
 
     if (id) {
+      if (!isValidObjectId(id)) {
+        return NextResponse.json({ error: "Invalid history ID" }, { status: 400 });
+      }
       const item = await AIHistory.findOne({ _id: id, userId: user._id });
       if (!item) {
         return NextResponse.json({ error: "History item not found" }, { status: 404 });
@@ -29,7 +35,7 @@ export async function GET(req: NextRequest) {
     }
 
     const query: any = { userId: user._id };
-    if (type && type !== "all") {
+    if (type && type !== "all" && ALLOWED_HISTORY_TYPES.has(type)) {
       query.type = type;
     }
 
@@ -53,20 +59,24 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const body = await req.json();
-    const { id, type, title, summary, data } = body;
+    const body = await req.json().catch(() => ({}));
+    const id = body?.id;
+    const type = typeof body?.type === "string" && ALLOWED_HISTORY_TYPES.has(body.type) ? body.type : null;
+    const title = asPlainString(body?.title, 200);
+    const summary = asPlainString(body?.summary, 500) || "";
+    const data = body?.data !== undefined ? stripUnsafeKeys(body.data) : undefined;
 
     if (!type || !title || data === undefined) {
-      return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
+      return NextResponse.json({ error: "Missing or invalid required fields" }, { status: 400 });
     }
 
     await connectToDatabase();
 
     let item;
-    if (id) {
+    if (id && isValidObjectId(id)) {
       item = await AIHistory.findOneAndUpdate(
         { _id: id, userId: user._id },
-        { title, summary: summary || "", data, updatedAt: new Date() },
+        { title, summary, data, updatedAt: new Date() },
         { new: true }
       );
     }
@@ -76,7 +86,7 @@ export async function POST(req: NextRequest) {
         userId: user._id,
         type,
         title,
-        summary: summary || "",
+        summary,
         data,
       });
     }
@@ -104,13 +114,16 @@ export async function DELETE(req: NextRequest) {
     await connectToDatabase();
 
     if (id) {
+      if (!isValidObjectId(id)) {
+        return NextResponse.json({ error: "Invalid history ID" }, { status: 400 });
+      }
       await AIHistory.findOneAndDelete({ _id: id, userId: user._id });
       return NextResponse.json({ success: true, deletedId: id });
     }
 
     if (clearAll) {
       const query: any = { userId: user._id };
-      if (type && type !== "all") {
+      if (type && type !== "all" && ALLOWED_HISTORY_TYPES.has(type)) {
         query.type = type;
       }
       const res = await AIHistory.deleteMany(query);

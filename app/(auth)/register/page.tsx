@@ -30,6 +30,7 @@ function RegisterForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [referralCode, setReferralCode] = useState("");
+  const [websiteTrap, setWebsiteTrap] = useState("");
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -65,6 +66,7 @@ function RegisterForm() {
           email: email.trim().toLowerCase(),
           password,
           referralCode: referralCode.trim().toUpperCase() || undefined,
+          website: websiteTrap,
         }),
       });
 
@@ -123,6 +125,16 @@ function RegisterForm() {
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-3.5">
+          <input
+            type="text"
+            name="website"
+            tabIndex={-1}
+            autoComplete="off"
+            aria-hidden="true"
+            value={websiteTrap}
+            onChange={(e) => setWebsiteTrap(e.target.value)}
+            className="hidden"
+          />
           <div>
             <label className="text-xs text-neutral-400 block mb-1 font-medium">
               Full Name

@@ -45,6 +45,10 @@ interface TimerState {
   soundConfig: SoundConfig;
   isFullscreen: boolean;
   sidebarCollapsed: boolean;
+  eyeCareEnabled: boolean;
+  strictFocusEnabled: boolean;
+  intention: string;
+  lastSessionSavedAt: number | null;
 
   // Session save callback hook
   onSessionSave?: (sessionData: any) => void;
@@ -56,6 +60,12 @@ interface TimerState {
   pause: () => void;
   resume: () => void;
   reset: (options?: { skipSave?: boolean } | unknown) => { sessionData?: any };
+  extendTime: (extraSeconds: number) => void;
+  skipPhase: () => void;
+  setEyeCareEnabled: (enabled: boolean) => void;
+  setStrictFocusEnabled: (enabled: boolean) => void;
+  setIntention: (text: string) => void;
+  clearLastSessionRatingPrompt: () => void;
   setTargetSeconds: (seconds: number) => void;
   setSubjectId: (id: string | null) => void;
   setTask: (task: string) => void;
@@ -104,6 +114,10 @@ export const useTimerStore = create<TimerState>()(
       soundConfig: DEFAULT_SOUND,
       isFullscreen: false,
       sidebarCollapsed: false,
+      eyeCareEnabled: false,
+      strictFocusEnabled: false,
+      intention: "",
+      lastSessionSavedAt: null,
       onSessionSave: undefined,
       setOnSessionSave: (callback?: (sessionData: any) => void) => set({ onSessionSave: callback }),
 
@@ -238,6 +252,7 @@ export const useTimerStore = create<TimerState>()(
         });
 
         if (sessionData) {
+          set({ lastSessionSavedAt: Date.now() });
           const onSave = get().onSessionSave;
           if (onSave) {
             try {
@@ -250,6 +265,54 @@ export const useTimerStore = create<TimerState>()(
 
         return { sessionData };
       },
+
+      extendTime: (extraSeconds: number) => {
+        const state = get();
+        if (state.mode === "stopwatch" || extraSeconds <= 0) return;
+        set({
+          secondsLeft: state.secondsLeft + extraSeconds,
+          targetSeconds: state.targetSeconds + extraSeconds,
+        });
+      },
+
+      skipPhase: () => {
+        const state = get();
+        if (state.mode !== "pomodoro") return;
+        const { pomodoroPhase, cycleCount, pomodoroConfig } = state;
+
+        if (pomodoroPhase === "focus") {
+          const nextCycle = cycleCount + 1;
+          const isLong = nextCycle % pomodoroConfig.sessionsBeforeLongBreak === 0;
+          const nextPhase: PomodoroPhase = isLong ? "longBreak" : "shortBreak";
+          const nextSecs = (isLong ? pomodoroConfig.longBreakMinutes : pomodoroConfig.shortBreakMinutes) * 60;
+          set({
+            pomodoroPhase: nextPhase,
+            cycleCount: nextCycle,
+            secondsLeft: nextSecs,
+            targetSeconds: nextSecs,
+            accumulatedSeconds: 0,
+            startTime: null,
+            isRunning: false,
+            sessionStartedAt: null,
+          });
+        } else {
+          const nextSecs = pomodoroConfig.focusMinutes * 60;
+          set({
+            pomodoroPhase: "focus",
+            secondsLeft: nextSecs,
+            targetSeconds: nextSecs,
+            accumulatedSeconds: 0,
+            startTime: null,
+            isRunning: false,
+            sessionStartedAt: null,
+          });
+        }
+      },
+
+      setEyeCareEnabled: (enabled: boolean) => set({ eyeCareEnabled: enabled }),
+      setStrictFocusEnabled: (enabled: boolean) => set({ strictFocusEnabled: enabled }),
+      setIntention: (text: string) => set({ intention: text.slice(0, 140) }),
+      clearLastSessionRatingPrompt: () => set({ lastSessionSavedAt: null }),
 
       manualReset: () => {
         get().reset();
@@ -352,6 +415,7 @@ export const useTimerStore = create<TimerState>()(
           }
 
           if (sessionDataToSave) {
+            set({ lastSessionSavedAt: Date.now() });
             const onSave = get().onSessionSave;
             if (onSave) {
               try {
@@ -438,6 +502,9 @@ export const useTimerStore = create<TimerState>()(
         currentTask: state.currentTask,
         sessionStartedAt: state.sessionStartedAt,
         sidebarCollapsed: state.sidebarCollapsed,
+        eyeCareEnabled: state.eyeCareEnabled,
+        strictFocusEnabled: state.strictFocusEnabled,
+        intention: state.intention,
       }),
     }
   )
