@@ -1,7 +1,7 @@
 import { MetadataRoute } from "next";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl = (process.env.NEXTAUTH_URL || "https://focusdesk.app").replace(/\/+$/, "");
+  const baseUrl = (process.env.NEXTAUTH_URL || "https://focusdesks.vercel.app").replace(/\/+$/, "");
   const now = new Date();
 
   const entries: Array<{
