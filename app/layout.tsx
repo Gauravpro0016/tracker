@@ -71,6 +71,9 @@ export const metadata: Metadata = {
   },
   verification: {
     google: "taPuhwoWJwrsm9V2Wg80muNi5FrpxHG2-poPn7Bhy_g",
+    ...(process.env.BING_SITE_AUTH
+      ? { other: { "msvalidate.01": process.env.BING_SITE_AUTH.trim() } }
+      : {}),
   },
   icons: {
     icon: "/favicon.ico",
