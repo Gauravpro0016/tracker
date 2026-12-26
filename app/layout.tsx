@@ -70,7 +70,7 @@ export const metadata: Metadata = {
     },
   },
   verification: {
-    google: "taPuhwoWJwrsm9V2Wg80muNi5FrpxHG2-poPn7Bhy_g",
+    google: "y1JpyW50u1lM1EUTJhdVxRlO8DG2vrB3IxdmWKlV7HY",
     other: {
       "msvalidate.01": (
         process.env.BING_SITE_AUTH || "C18BD0D5E4A08DEE24FA9626E29D0358"
