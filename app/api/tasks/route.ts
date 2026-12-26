@@ -4,6 +4,8 @@ import { getAuthenticatedUser } from "@/lib/auth-user";
 import connectToDatabase from "@/lib/mongodb";
 import Task from "@/models/Task";
 import { taskSchema } from "@/lib/validators";
+import { isValidObjectId } from "@/lib/security";
+import Subject from "@/models/Subject";
 import { invalidateCachePrefixAsync } from "@/lib/server-cache";
 
 export const dynamic = "force-dynamic";
@@ -36,7 +38,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const body = await req.json();
+    const body = await req.json().catch(() => ({}));
     const parsed = taskSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
@@ -46,12 +48,34 @@ export async function POST(req: NextRequest) {
     }
 
     await connectToDatabase();
+
+    let validSubjectId: string | null = null;
+    if (parsed.data.subjectId) {
+      if (!isValidObjectId(parsed.data.subjectId)) {
+        return NextResponse.json({ error: "Invalid subject ID" }, { status: 400 });
+      }
+      const owned = await Subject.exists({
+        _id: parsed.data.subjectId,
+        userId: user._id,
+      });
+      if (owned) validSubjectId = parsed.data.subjectId;
+    }
+
+    let safeDueDate: Date | null = null;
+    if (parsed.data.dueDate) {
+      const parsedDate = new Date(parsed.data.dueDate);
+      if (Number.isNaN(parsedDate.getTime())) {
+        return NextResponse.json({ error: "Invalid due date" }, { status: 400 });
+      }
+      safeDueDate = parsedDate;
+    }
+
     const task = await Task.create({
       userId: user._id.toString(),
       text: parsed.data.text,
       completed: parsed.data.completed || false,
-      subjectId: parsed.data.subjectId || null,
-      dueDate: parsed.data.dueDate ? new Date(parsed.data.dueDate) : null,
+      subjectId: validSubjectId,
+      dueDate: safeDueDate,
     });
 
     if (task.completed) {

@@ -72,6 +72,33 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     }
   }, [session?.user, queryClient]);
 
+  // Quietly trigger due daily/weekly/monthly Google Drive backups once per hour per user when active
+  useEffect(() => {
+    const uid = (session?.user as any)?.id || session?.user?.email;
+    if (!uid) return;
+    const throttleKey = `fd_autobackup_check:${uid}`;
+    try {
+      const lastCheck = Number(localStorage.getItem(throttleKey) || "0");
+      if (Date.now() - lastCheck < 60 * 60 * 1000) return;
+    } catch {
+      return;
+    }
+    fetch("/api/backup/google/auto-run", { method: "POST" })
+      .then((res) => {
+        if (!res.ok) return null;
+        try {
+          localStorage.setItem(throttleKey, String(Date.now()));
+        } catch {}
+        return res.json();
+      })
+      .then((data) => {
+        if (data?.ran) {
+          queryClient.invalidateQueries({ queryKey: ["googleDriveBackupStatus"] });
+        }
+      })
+      .catch(() => {});
+  }, [session?.user, queryClient]);
+
   // Sync saved user Pomodoro, Sound, Theme & Wallpaper settings from MongoDB when logged in
   const { data: userProfile } = useQuery({
     queryKey: ["userProfile", session?.user?.email],
@@ -214,11 +241,17 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      // Don't trigger single-key shortcuts if user is typing in an input, textarea, or contentEditable
-      const target = e.target as HTMLElement;
+      // Don't hijack keys already handled or focused interactive form/button controls
+      if (e.defaultPrevented) return;
+      const target = e.target as HTMLElement | null;
       if (
+        !target ||
         target.tagName === "INPUT" ||
         target.tagName === "TEXTAREA" ||
+        target.tagName === "SELECT" ||
+        target.tagName === "BUTTON" ||
+        target.tagName === "A" ||
+        target.getAttribute?.("role") === "button" ||
         target.isContentEditable
       ) {
         return;
@@ -245,7 +278,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   }, [isRunning, start, pause, reset]);
 
   return (
-    <div className="min-h-screen flex flex-col relative text-white w-full max-w-full overflow-x-hidden">
+    <div className="min-h-screen flex flex-col relative text-white w-full max-w-full overflow-x-clip">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:rounded-xl focus:bg-white focus:text-black focus:text-xs focus:font-bold"
@@ -259,14 +292,14 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <WinterChristmasOverlay />
 
       {/* Main Layout Grid */}
-      <div className="flex-1 flex w-full max-w-full min-w-0 overflow-x-hidden">
+      <div className="flex-1 flex w-full max-w-full min-w-0 overflow-x-clip">
         {!isFullscreen && (
           <AppSidebar mobileOpen={mobileOpen} setMobileOpen={setMobileOpen} />
         )}
 
         {/* Content wrapper (margins adapt dynamically to sidebar collapsed state) */}
         <div
-          className={`flex-1 flex flex-col min-w-0 w-full max-w-full overflow-x-hidden print:pl-0 transition-all duration-300 ${
+          className={`flex-1 flex flex-col min-w-0 w-full max-w-full overflow-x-clip print:pl-0 transition-all duration-300 ${
             isFullscreen ? "pl-0" : sidebarCollapsed ? "lg:pl-20" : "lg:pl-64"
           }`}
         >
@@ -281,7 +314,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             className={
               isFullscreen
                 ? "flex-1 w-full h-full p-0 flex flex-col min-w-0"
-                : "flex-1 px-3 py-3 sm:p-5 md:p-6 lg:p-8 max-w-7xl w-full mx-auto flex flex-col min-h-0 min-w-0 overflow-x-hidden print:p-0 print:max-w-none"
+                : "flex-1 px-3 py-3 sm:p-5 md:p-6 lg:p-8 max-w-7xl w-full mx-auto flex flex-col min-h-0 min-w-0 overflow-x-clip print:p-0 print:max-w-none"
             }
           >
             {children}

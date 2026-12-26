@@ -64,7 +64,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const body = await req.json();
+    const body = await req.json().catch(() => ({}));
     const parsed = createSessionSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
@@ -75,17 +75,28 @@ export async function POST(req: NextRequest) {
 
     const startedAtDate = new Date(parsed.data.startedAt);
     const endedAtDate = new Date(parsed.data.endedAt);
-    if (Number.isNaN(startedAtDate.getTime()) || Number.isNaN(endedAtDate.getTime())) {
-      return NextResponse.json({ error: "Invalid session start or end timestamp" }, { status: 400 });
+    if (
+      Number.isNaN(startedAtDate.getTime()) ||
+      Number.isNaN(endedAtDate.getTime()) ||
+      endedAtDate.getTime() < startedAtDate.getTime()
+    ) {
+      return NextResponse.json(
+        { error: "Invalid session start or end timestamp" },
+        { status: 400 }
+      );
     }
-
-    const validSubjectId =
-      parsed.data.subjectId && isValidObjectId(parsed.data.subjectId)
-        ? parsed.data.subjectId
-        : null;
 
     void Subject;
     await connectToDatabase();
+
+    let validSubjectId: string | null = null;
+    if (parsed.data.subjectId && isValidObjectId(parsed.data.subjectId)) {
+      const owned = await Subject.exists({
+        _id: parsed.data.subjectId,
+        userId: user._id,
+      });
+      if (owned) validSubjectId = parsed.data.subjectId;
+    }
 
     const newSession = await StudySession.create({
       userId: user._id.toString(),

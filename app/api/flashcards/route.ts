@@ -40,11 +40,19 @@ export async function POST(req: NextRequest) {
     // Batch creation (e.g. generated from a Study Note)
     if (Array.isArray(body.cards) && body.cards.length > 0) {
       const docs = body.cards
-        .filter((c: any) => c?.front?.trim() && c?.back?.trim())
+        .filter(
+          (c: any) =>
+            typeof c?.front === "string" &&
+            c.front.trim().length > 0 &&
+            typeof c?.back === "string" &&
+            c.back.trim().length > 0
+        )
         .slice(0, 50)
         .map((c: any) => ({
           userId: user._id.toString(),
-          deck: (c.deck || "General").trim().slice(0, 60),
+          deck: (typeof c.deck === "string" && c.deck.trim() ? c.deck : "General")
+            .trim()
+            .slice(0, 60),
           front: c.front.trim().slice(0, 500),
           back: c.back.trim().slice(0, 1200),
           intervalDays: 0,

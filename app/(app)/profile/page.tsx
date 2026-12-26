@@ -28,7 +28,10 @@ import {
   Gift,
   Rocket,
   KeyRound,
+  CloudUpload,
 } from "lucide-react";
+import PasswordInput from "@/components/ui/PasswordInput";
+import GoogleBackupPanel from "@/components/backup/GoogleBackupPanel";
 import { toast } from "sonner";
 import { formatTime } from "@/lib/utils";
 import { getStorageItem } from "@/lib/storage";
@@ -45,12 +48,15 @@ function ProfileContent() {
 
   const paramTab = searchParams.get("tab");
   const initialTab =
-    paramTab === "achievements" || paramTab === "referrals" || paramTab === "security"
+    paramTab === "achievements" ||
+    paramTab === "referrals" ||
+    paramTab === "backup" ||
+    paramTab === "security"
       ? paramTab
       : "profile";
-  const [activeTab, setActiveTab] = useState<"profile" | "achievements" | "referrals" | "security">(
-    initialTab
-  );
+  const [activeTab, setActiveTab] = useState<
+    "profile" | "achievements" | "referrals" | "backup" | "security"
+  >(initialTab);
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
   const [localAvatarPreview, setLocalAvatarPreview] = useState<string | null>(null);
   const [shareModalOpen, setShareModalOpen] = useState(false);
@@ -107,10 +113,29 @@ function ProfileContent() {
       setActiveTab("achievements");
     } else if (tabParam === "referrals") {
       setActiveTab("referrals");
+    } else if (tabParam === "backup") {
+      setActiveTab("backup");
     } else if (tabParam === "security") {
       setActiveTab("security");
     } else if (tabParam === "profile") {
       setActiveTab("profile");
+    }
+
+    const driveStatus = searchParams.get("drive");
+    if (driveStatus === "connected") {
+      toast.success("Google Drive connected! You can now back up your data.");
+    } else if (driveStatus === "cancelled") {
+      toast.info("Google Drive connection cancelled.");
+    } else if (driveStatus === "not_configured") {
+      toast.error("Google OAuth credentials are not configured on this server.");
+    } else if (driveStatus === "no_refresh_token") {
+      toast.info("Please reconnect Google Drive and approve offline access.");
+    } else if (
+      driveStatus === "error" ||
+      driveStatus === "token_error" ||
+      driveStatus === "expired_state"
+    ) {
+      toast.error("Could not connect Google Drive. Verify your OAuth redirect URI and try again.");
     }
   }, [searchParams]);
 
@@ -676,6 +701,17 @@ function ProfileContent() {
           <span>Referrals &amp; Credits</span>
         </button>
         <button
+          onClick={() => setActiveTab("backup")}
+          className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all shrink-0 flex items-center gap-1.5 ${
+            activeTab === "backup"
+              ? "bg-white text-black shadow-md"
+              : "text-neutral-400 hover:text-white"
+          }`}
+        >
+          <CloudUpload className="w-3.5 h-3.5" />
+          <span>Google Backup</span>
+        </button>
+        <button
           onClick={() => setActiveTab("security")}
           className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all shrink-0 ${
             activeTab === "security"
@@ -826,7 +862,10 @@ function ProfileContent() {
       {/* Tab 3: Referrals & AI Credits */}
       {activeTab === "referrals" && <ReferralPanel />}
 
-      {/* Tab 4: Security & Password */}
+      {/* Tab 4: Google Drive Backup */}
+      {activeTab === "backup" && <GoogleBackupPanel />}
+
+      {/* Tab 5: Security & Password */}
       {activeTab === "security" && (
         <div className="space-y-6 max-w-2xl">
           <form
@@ -850,23 +889,25 @@ function ProfileContent() {
                   Forgot current password?
                 </button>
               </div>
-              <input
-                type="password"
+              <PasswordInput
                 required
+                autoComplete="current-password"
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
+                placeholder="Enter current password"
                 className="w-full px-3.5 py-2.5 bg-neutral-900 border border-neutral-800 rounded-xl text-xs text-white focus:outline-none focus:border-white"
               />
             </div>
 
             <div>
               <label className="text-xs text-neutral-400 block mb-1">New Password (min 6 chars)</label>
-              <input
-                type="password"
+              <PasswordInput
                 required
                 minLength={6}
+                autoComplete="new-password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="At least 6 characters"
                 className="w-full px-3.5 py-2.5 bg-neutral-900 border border-neutral-800 rounded-xl text-xs text-white focus:outline-none focus:border-white"
               />
             </div>

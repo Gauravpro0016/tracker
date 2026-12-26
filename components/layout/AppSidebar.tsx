@@ -24,6 +24,7 @@ import {
   FileBarChart,
   FileText,
   Music,
+  Users,
   Wrench,
   FileCheck2,
   X,
@@ -107,6 +108,7 @@ function AppSidebar({ mobileOpen, setMobileOpen }: SidebarProps) {
     {
       title: "Connect",
       items: [
+        { label: "Study Groups", href: "/groups", icon: Users, badge: "Chat" },
         { label: "Music Hub", href: "/music", icon: Music },
       ],
     },

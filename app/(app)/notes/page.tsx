@@ -171,6 +171,36 @@ export default function NotesWorkspacePage() {
     }
   };
 
+  const pendingUpdatesRef = useRef<Record<string, Partial<StudyNoteData>>>({});
+
+  const flushNoteSave = useCallback((id: string) => {
+    const merged = pendingUpdatesRef.current[id];
+    if (!merged || Object.keys(merged).length === 0) return;
+    delete pendingUpdatesRef.current[id];
+    if (saveTimeoutRef.current[id]) {
+      clearTimeout(saveTimeoutRef.current[id]);
+      delete saveTimeoutRef.current[id];
+    }
+    void fetch(`/api/notes/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(merged),
+      keepalive: true,
+    }).finally(() => {
+      if (Object.keys(pendingUpdatesRef.current).length === 0) {
+        setSaving(false);
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      for (const id of Object.keys(pendingUpdatesRef.current)) {
+        flushNoteSave(id);
+      }
+    };
+  }, [flushNoteSave]);
+
   const handleUpdateNote = useCallback(
     (id: string, updates: Partial<StudyNoteData>) => {
       setNotes((prev) => {
@@ -183,23 +213,21 @@ export default function NotesWorkspacePage() {
 
       if (!session?.user) return;
 
+      // Merge pending field edits so rapid title + block edits never drop earlier fields
+      pendingUpdatesRef.current[id] = {
+        ...(pendingUpdatesRef.current[id] || {}),
+        ...updates,
+      };
+
       setSaving(true);
       if (saveTimeoutRef.current[id]) {
         clearTimeout(saveTimeoutRef.current[id]);
       }
-      saveTimeoutRef.current[id] = setTimeout(async () => {
-        try {
-          await fetch(`/api/notes/${id}`, {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(updates),
-          });
-        } finally {
-          setSaving(false);
-        }
+      saveTimeoutRef.current[id] = setTimeout(() => {
+        flushNoteSave(id);
       }, 500);
     },
-    [session?.user]
+    [session?.user, flushNoteSave]
   );
 
   const handleDeleteNote = async (id: string) => {

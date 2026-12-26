@@ -95,15 +95,37 @@ function InlineContent({ text }: { text: string }) {
         );
       }
 
-      // Links: [label](url)
+      // Links: [label](url) — strictly allow relative "/" or http/https/mailto protocols (XSS defense)
       const linkMatch = part.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
       if (linkMatch) {
+        const rawHref = linkMatch[2].trim();
+        let safeHref: string | null = null;
+        if (rawHref.startsWith("/") && !rawHref.startsWith("//") && !rawHref.includes("\\")) {
+          safeHref = rawHref;
+        } else {
+          try {
+            const parsedUrl = new URL(rawHref);
+            if (
+              parsedUrl.protocol === "https:" ||
+              parsedUrl.protocol === "http:" ||
+              parsedUrl.protocol === "mailto:"
+            ) {
+              safeHref = parsedUrl.toString();
+            }
+          } catch {
+            safeHref = null;
+          }
+        }
+        if (!safeHref) {
+          return <span key={idx}>{linkMatch[1]}</span>;
+        }
+        const isInternal = safeHref.startsWith("/");
         return (
           <a
             key={idx}
-            href={linkMatch[2]}
-            target="_blank"
-            rel="noopener noreferrer"
+            href={safeHref}
+            target={isInternal ? undefined : "_blank"}
+            rel={isInternal ? undefined : "noopener noreferrer"}
             className="text-violet-400 hover:text-violet-300 underline underline-offset-2"
           >
             {linkMatch[1]}

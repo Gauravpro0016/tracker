@@ -34,6 +34,16 @@ export async function POST(req: NextRequest) {
     const session = await auth();
     const user = await getAuthenticatedUser(session);
 
+    if (gemini && !user) {
+      return NextResponse.json(
+        {
+          error: "Please sign in to generate AI Analytics insights.",
+          code: "AUTH_REQUIRED",
+        },
+        { status: 401 }
+      );
+    }
+
     if (gemini && user) {
       const creditCheck = await checkUserCredits(user._id, AI_COSTS.ANALYTICS);
       if (!creditCheck.hasEnough) {

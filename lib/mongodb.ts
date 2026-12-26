@@ -8,6 +8,17 @@ import "@/models/Exam";
 import "@/models/Habit";
 import "@/models/HabitLog";
 import "@/models/Goal";
+import "@/models/StudyGroup";
+import "@/models/GroupMember";
+import "@/models/GroupMessage";
+import "@/models/DirectConversation";
+import "@/models/DirectMessage";
+import "@/models/ChatAttachment";
+import "@/models/AIHistory";
+import "@/models/ContactMessage";
+import "@/models/CreditTransaction";
+import "@/models/Flashcard";
+import "@/models/StudyNote";
 
 const uri = process.env.MONGODB_URI;
 

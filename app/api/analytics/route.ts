@@ -245,7 +245,7 @@ export async function GET(req: NextRequest) {
       .filter((id) => id && mongoose.Types.ObjectId.isValid(id.toString()));
     const subjects =
       subjectIds.length > 0
-        ? await Subject.find({ _id: { $in: subjectIds } }).lean()
+        ? await Subject.find({ _id: { $in: subjectIds }, userId: userObjectId }).lean()
         : [];
     const subjectMap = new Map(subjects.map((s: any) => [s._id.toString(), s]));
 

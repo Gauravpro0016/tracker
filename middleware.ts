@@ -13,16 +13,18 @@ const EDGE_MAX_BUCKETS = 8000;
 const edgeBuckets = new Map<string, EdgeBucket>();
 
 function edgeClientIp(req: NextRequest): string {
+  // Prefer proxy-authenticated headers over spoofable first X-Forwarded-For entry
+  const trusted =
+    req.headers.get("cf-connecting-ip")?.trim() ||
+    req.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() ||
+    req.headers.get("x-real-ip")?.trim();
+  if (trusted) return trusted;
   const xff = req.headers.get("x-forwarded-for");
   if (xff) {
-    const first = xff.split(",")[0]?.trim();
-    if (first) return first;
+    const parts = xff.split(",").map((p) => p.trim()).filter(Boolean);
+    if (parts.length > 0) return parts[parts.length - 1];
   }
-  return (
-    req.headers.get("cf-connecting-ip")?.trim() ||
-    req.headers.get("x-real-ip")?.trim() ||
-    "unknown"
-  );
+  return "unknown";
 }
 
 function checkEdgeRateLimit(key: string, limit: number, windowMs: number) {
@@ -33,7 +35,14 @@ function checkEdgeRateLimit(key: string, limit: number, windowMs: number) {
       if (edgeBuckets.size < EDGE_MAX_BUCKETS * 0.8) break;
     }
     if (edgeBuckets.size >= EDGE_MAX_BUCKETS) {
-      edgeBuckets.clear();
+      // Evict oldest 20% rather than clearing all active rate-limit counters
+      const excess = Math.ceil(EDGE_MAX_BUCKETS * 0.2);
+      let dropped = 0;
+      for (const k of Array.from(edgeBuckets.keys())) {
+        edgeBuckets.delete(k);
+        dropped++;
+        if (dropped >= excess) break;
+      }
     }
   }
 
@@ -70,7 +79,14 @@ export function middleware(request: NextRequest) {
       !pathname.startsWith("/api/auth/callback")
     ) {
       const origin = request.headers.get("origin");
-      const host = request.headers.get("host");
+      const secFetchSite = request.headers.get("sec-fetch-site");
+      const host = request.headers.get("x-forwarded-host") || request.headers.get("host");
+      if (secFetchSite === "cross-site") {
+        return NextResponse.json(
+          { error: "Cross-origin state-changing request blocked" },
+          { status: 403 }
+        );
+      }
       if (origin && host) {
         try {
           const originHost = new URL(origin).host;
@@ -86,18 +102,33 @@ export function middleware(request: NextRequest) {
       }
     }
 
-    // Payload size ceiling guard
-    const contentLength = Number(request.headers.get("content-length") || "0");
-    const isMediaRoute =
-      pathname.startsWith("/api/ai/grade") ||
-      pathname.startsWith("/api/ai/coach") ||
-      pathname.startsWith("/api/upload");
-    const maxBytes = isMediaRoute ? 25 * 1024 * 1024 : 2 * 1024 * 1024;
-    if (contentLength > maxBytes) {
-      return NextResponse.json(
-        { error: "Request payload too large" },
-        { status: 413 }
-      );
+    // Payload size ceiling guard (route-specific so chat attachments & backup restores succeed)
+    const rawContentLength = request.headers.get("content-length");
+    if (rawContentLength !== null && rawContentLength !== "") {
+      const contentLength = Number(rawContentLength);
+      if (!Number.isFinite(contentLength) || contentLength < 0) {
+        return NextResponse.json({ error: "Invalid Content-Length header" }, { status: 400 });
+      }
+      const isMediaRoute =
+        pathname.startsWith("/api/ai/grade") ||
+        pathname.startsWith("/api/ai/coach") ||
+        pathname.startsWith("/api/upload");
+      const isBackupRestoreRoute = pathname.startsWith("/api/backup/restore");
+      const isChatMessagesRoute =
+        /^\/api\/(groups|messages)\/[^/]+\/messages$/.test(pathname);
+      const maxBytes = isMediaRoute
+        ? 25 * 1024 * 1024
+        : isBackupRestoreRoute
+        ? 10 * 1024 * 1024
+        : isChatMessagesRoute
+        ? 5 * 1024 * 1024
+        : 2 * 1024 * 1024;
+      if (contentLength > maxBytes) {
+        return NextResponse.json(
+          { error: "Request payload too large" },
+          { status: 413 }
+        );
+      }
     }
 
     // Strict burst protection on authentication POST requests (brute-force defense)

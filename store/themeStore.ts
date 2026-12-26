@@ -273,6 +273,10 @@ export const useThemeStore = create<ThemeState>()(
               preset: presetKey,
               christmasMode:
                 preset.christmasMode !== undefined ? preset.christmasMode : false,
+              newYearMode:
+                preset.newYearMode !== undefined ? preset.newYearMode : false,
+              snowfallEnabled:
+                preset.snowfallEnabled !== undefined ? preset.snowfallEnabled : false,
             },
           }));
           get().applyCssVariables();

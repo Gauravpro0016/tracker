@@ -26,6 +26,16 @@ export async function POST(req: NextRequest) {
     const authUser = session?.user ? await getAuthenticatedUser(session) : null;
     const creditCost = image || audio ? AI_COSTS.COACH_MULTIMODAL : AI_COSTS.COACH_TEXT;
 
+    if (gemini && !authUser) {
+      return NextResponse.json(
+        {
+          error: "Please sign in to chat with the AI Study Coach.",
+          code: "AUTH_REQUIRED",
+        },
+        { status: 401 }
+      );
+    }
+
     if (gemini && authUser) {
       const creditCheck = await checkUserCredits(authUser._id, creditCost);
       if (!creditCheck.hasEnough) {
@@ -50,7 +60,7 @@ export async function POST(req: NextRequest) {
     }
 
     const lastMessage = messages[messages.length - 1];
-    let promptText = lastMessage?.content || "";
+    let promptText = typeof lastMessage?.content === "string" ? lastMessage.content : "";
 
     if ((!promptText.trim() || promptText.includes("[Spoken Voice Question]")) && audio) {
       promptText = "Listen carefully to this student's recorded voice question. Answer it step-by-step with simple analogies, structured explanations, and actionable academic advice.";

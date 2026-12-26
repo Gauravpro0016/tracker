@@ -961,11 +961,7 @@ export default function AIPage() {
     }
   };
 
-  useEffect(() => {
-    if (activeTab === "analytics" && !analyticsData && !analyticsLoading) {
-      handleFetchAnalytics();
-    }
-  }, [activeTab]);
+  // Analytics insight generation is explicitly triggered by the user so opening the tab never auto-charges credits
 
   const filteredHistory = historyItems.filter((item) => {
     if (historyFilter !== "all" && item.type !== historyFilter) return false;

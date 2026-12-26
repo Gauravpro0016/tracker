@@ -113,19 +113,23 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const body = await req.json();
+    const body = await req.json().catch(() => ({}));
     const parsed = goalSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json({ error: "Validation error", details: parsed.error.format() }, { status: 400 });
     }
 
-    const validSubjectId =
-      parsed.data.subjectId && isValidObjectId(parsed.data.subjectId)
-        ? parsed.data.subjectId
-        : null;
-
     void Subject;
     await connectToDatabase();
+
+    let validSubjectId: string | null = null;
+    if (parsed.data.subjectId && isValidObjectId(parsed.data.subjectId)) {
+      const owned = await Subject.exists({
+        _id: parsed.data.subjectId,
+        userId: user._id,
+      });
+      if (owned) validSubjectId = parsed.data.subjectId;
+    }
     const goal = await Goal.create({
       userId: user._id.toString(),
       title: parsed.data.title,

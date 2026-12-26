@@ -61,6 +61,19 @@ export interface IUser extends Document {
     };
     dailyMinimumMinutes: number;
   };
+  googleDriveBackup?: {
+    connected: boolean;
+    email?: string;
+    wrappedRefreshToken?: string;
+    tokenIv?: string;
+    tokenTag?: string;
+    lastBackupAt?: Date | null;
+    lastBackupFileId?: string;
+    lastBackupFileName?: string;
+    lastBackupSizeBytes?: number;
+    schedule?: "manual" | "daily" | "weekly" | "monthly";
+    nextBackupAt?: Date | null;
+  };
   createdAt: Date;
   updatedAt: Date;
 }
@@ -134,6 +147,23 @@ const UserSchema = new Schema<IUser>(
         customSoundName: { type: String, default: "" },
       },
       dailyMinimumMinutes: { type: Number, default: 15 },
+    },
+    googleDriveBackup: {
+      connected: { type: Boolean, default: false },
+      email: { type: String, default: "" },
+      wrappedRefreshToken: { type: String, default: "", select: false },
+      tokenIv: { type: String, default: "", select: false },
+      tokenTag: { type: String, default: "", select: false },
+      lastBackupAt: { type: Date, default: null },
+      lastBackupFileId: { type: String, default: "" },
+      lastBackupFileName: { type: String, default: "" },
+      lastBackupSizeBytes: { type: Number, default: 0 },
+      schedule: {
+        type: String,
+        enum: ["manual", "daily", "weekly", "monthly"],
+        default: "manual",
+      },
+      nextBackupAt: { type: Date, default: null },
     },
   },
   { timestamps: true }

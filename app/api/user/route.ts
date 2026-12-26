@@ -14,6 +14,13 @@ import CreditTransaction from "@/models/CreditTransaction";
 import StudyNote from "@/models/StudyNote";
 import Flashcard from "@/models/Flashcard";
 import AIHistory from "@/models/AIHistory";
+import StudyGroup from "@/models/StudyGroup";
+import GroupMember from "@/models/GroupMember";
+import GroupMessage from "@/models/GroupMessage";
+import DirectConversation from "@/models/DirectConversation";
+import DirectMessage from "@/models/DirectMessage";
+import ChatAttachment from "@/models/ChatAttachment";
+import { refreshGoogleDriveAccessToken } from "@/lib/google-drive-backup";
 import { ensureUserReferralAndCredits, REWARDS } from "@/lib/credits";
 import { asPlainString, stripUnsafeKeys } from "@/lib/security";
 import {
@@ -175,7 +182,12 @@ export async function PATCH(req: NextRequest) {
       if (typeof body.wallpaper.url === "string") {
         const trimmedUrl = body.wallpaper.url.trim();
         const lowerUrl = trimmedUrl.toLowerCase();
-        if (!lowerUrl.startsWith("javascript:") && !lowerUrl.startsWith("vbscript:") && !lowerUrl.startsWith("data:text/")) {
+        if (
+          !lowerUrl.startsWith("javascript:") &&
+          !lowerUrl.startsWith("vbscript:") &&
+          !lowerUrl.startsWith("data:text/") &&
+          !lowerUrl.startsWith("data:image/svg")
+        ) {
           nextWallpaper.url = trimmedUrl.slice(0, 2000000);
         }
       }
@@ -191,19 +203,57 @@ export async function PATCH(req: NextRequest) {
       user.markModified("wallpaper");
     }
 
-    if (body.settings !== undefined) {
+    if (body.settings !== undefined && typeof body.settings === "object" && body.settings !== null && !Array.isArray(body.settings)) {
+      const existingSettings =
+        user.settings && typeof (user.settings as any).toObject === "function"
+          ? (user.settings as any).toObject()
+          : user.settings || {};
+      const cleanSettings = stripUnsafeKeys(body.settings);
+      const nextSound: Record<string, any> = { ...(existingSettings.sound || {}) };
+      if (cleanSettings.sound && typeof cleanSettings.sound === "object") {
+        if (typeof cleanSettings.sound.enabled === "boolean") nextSound.enabled = cleanSettings.sound.enabled;
+        if (typeof cleanSettings.sound.soundType === "string") nextSound.soundType = cleanSettings.sound.soundType.slice(0, 40);
+        if (typeof cleanSettings.sound.volume === "number" && Number.isFinite(cleanSettings.sound.volume)) {
+          nextSound.volume = Math.max(0, Math.min(1, cleanSettings.sound.volume));
+        }
+        if (typeof cleanSettings.sound.customSoundName === "string") {
+          nextSound.customSoundName = cleanSettings.sound.customSoundName.slice(0, 120);
+        }
+        if (typeof cleanSettings.sound.customSoundUrl === "string") {
+          const sUrl = cleanSettings.sound.customSoundUrl.trim();
+          const sLower = sUrl.toLowerCase();
+          if (!sLower.startsWith("javascript:") && !sLower.startsWith("vbscript:") && !sLower.startsWith("data:text/")) {
+            nextSound.customSoundUrl = sUrl.slice(0, 2000000);
+          }
+        }
+      }
+      const nextPomo: Record<string, any> = { ...(existingSettings.pomodoro || {}) };
+      if (cleanSettings.pomodoro && typeof cleanSettings.pomodoro === "object") {
+        for (const [k, min, max] of [
+          ["focusMinutes", 1, 180],
+          ["shortBreakMinutes", 1, 60],
+          ["longBreakMinutes", 1, 90],
+          ["sessionsBeforeLongBreak", 1, 12],
+        ] as const) {
+          const v = Number(cleanSettings.pomodoro[k]);
+          if (Number.isFinite(v)) nextPomo[k] = Math.max(min, Math.min(max, Math.round(v)));
+        }
+        if (typeof cleanSettings.pomodoro.autoStartBreaks === "boolean") {
+          nextPomo.autoStartBreaks = cleanSettings.pomodoro.autoStartBreaks;
+        }
+        if (typeof cleanSettings.pomodoro.autoStartFocus === "boolean") {
+          nextPomo.autoStartFocus = cleanSettings.pomodoro.autoStartFocus;
+        }
+      }
+      const dm = Number(cleanSettings.dailyMinimumMinutes);
       user.settings = {
-        ...(user.settings || {}),
-        ...body.settings,
-        pomodoro: {
-          ...(user.settings?.pomodoro || {}),
-          ...(body.settings?.pomodoro || {}),
-        },
-        sound: {
-          ...(user.settings?.sound || {}),
-          ...(body.settings?.sound || {}),
-        },
-      };
+        ...existingSettings,
+        pomodoro: nextPomo,
+        sound: nextSound,
+        dailyMinimumMinutes: Number.isFinite(dm)
+          ? Math.max(1, Math.min(720, Math.round(dm)))
+          : existingSettings.dailyMinimumMinutes ?? 15,
+      } as any;
       user.markModified("settings");
     }
 
@@ -257,8 +307,49 @@ export async function DELETE() {
     const uid = user._id.toString();
     const uname = user.username;
 
+    // Best-effort revoke Google Drive OAuth token before deleting account
+    try {
+      const { accessToken } = await refreshGoogleDriveAccessToken(uid);
+      await fetch(
+        `https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(accessToken)}`,
+        { method: "POST", signal: AbortSignal.timeout(5000) }
+      );
+    } catch {
+      // not connected or already expired
+    }
+
+    // Clean up Study Group memberships & transfer/delete owned groups
+    const memberships = await GroupMember.find({ userId: uid }).lean();
+    const affectedGroupIds = memberships.map((m: any) => m.groupId.toString());
+    const dmConvos = await DirectConversation.find({ participants: uid }, { _id: 1 }).lean();
+    const dmIds = dmConvos.map((c: any) => c._id);
+
+    await GroupMember.deleteMany({ userId: uid });
+    for (const gid of affectedGroupIds) {
+      const remaining = await GroupMember.find({ groupId: gid }).sort({ joinedAt: 1 });
+      if (remaining.length === 0) {
+        await Promise.all([
+          StudyGroup.findByIdAndDelete(gid),
+          GroupMessage.deleteMany({ groupId: gid }),
+          ChatAttachment.deleteMany({ scope: "group", scopeId: gid }),
+        ]);
+      } else {
+        const g = await StudyGroup.findById(gid);
+        if (g) {
+          if (g.ownerId.toString() === uid) {
+            remaining[0].role = "owner";
+            await remaining[0].save();
+            g.ownerId = remaining[0].userId;
+          }
+          g.memberCount = remaining.length;
+          await g.save();
+        }
+      }
+    }
+
     await Promise.all([
       User.findByIdAndDelete(uid),
+      User.updateMany({ referredBy: uid }, { $set: { referredBy: null } }),
       StudySession.deleteMany({ userId: uid }),
       Task.deleteMany({ userId: uid }),
       Subject.deleteMany({ userId: uid }),
@@ -271,18 +362,36 @@ export async function DELETE() {
       StudyNote.deleteMany({ userId: uid }),
       Flashcard.deleteMany({ userId: uid }),
       AIHistory.deleteMany({ userId: uid }),
+      GroupMessage.deleteMany({ senderId: uid }),
+      ChatAttachment.deleteMany({ uploaderId: uid }),
+      ...(dmIds.length > 0
+        ? [
+            DirectMessage.deleteMany({ conversationId: { $in: dmIds } }),
+            ChatAttachment.deleteMany({ scope: "dm", scopeId: { $in: dmIds } }),
+            DirectConversation.deleteMany({ _id: { $in: dmIds } }),
+          ]
+        : []),
       invalidateCacheKeysAsync([
         `userProfile:${uid}`,
         `referrals:${uid}`,
         `leaderboard:user:${uid}`,
         uname ? `publicProfile:${uname}` : "",
+        ...affectedGroupIds.map((gid) => `groupLeaderboard:${gid}`),
       ].filter(Boolean)),
       invalidateCachePrefixAsync(`analytics:${uid}:`),
       invalidateCachePrefixAsync(`weeklyReport:${uid}:`),
       invalidateCachePrefixAsync("leaderboard:"),
     ]);
 
-    return NextResponse.json({ message: "Account deleted successfully" });
+    const res = NextResponse.json({ message: "Account deleted successfully" });
+    // Clear NextAuth session cookies so the browser cannot reuse the deleted account's JWT
+    const secure = process.env.NODE_ENV === "production";
+    res.cookies.set(
+      secure ? "__Secure-authjs.session-token" : "authjs.session-token",
+      "",
+      { httpOnly: true, sameSite: "lax", secure, path: "/", maxAge: 0 }
+    );
+    return res;
   } catch (error: any) {
     console.error("DELETE /api/user error:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });

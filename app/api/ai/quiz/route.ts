@@ -31,6 +31,16 @@ export async function POST(req: NextRequest) {
     const session = await auth();
     const authUser = session?.user ? await getAuthenticatedUser(session) : null;
 
+    if (gemini && !authUser) {
+      return NextResponse.json(
+        {
+          error: "Please sign in to generate an AI Quiz.",
+          code: "AUTH_REQUIRED",
+        },
+        { status: 401 }
+      );
+    }
+
     if (gemini && authUser) {
       const creditCheck = await checkUserCredits(authUser._id, AI_COSTS.QUIZ);
       if (!creditCheck.hasEnough) {

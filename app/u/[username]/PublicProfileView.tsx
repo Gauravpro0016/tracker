@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import { useSession } from "next-auth/react";
 import { useQuery } from "@tanstack/react-query";
 import {
   User as UserIcon,
@@ -22,6 +23,7 @@ import {
 import AchievementsGrid from "@/components/achievements/AchievementsGrid";
 import NextMilestoneCard from "@/components/achievements/NextMilestoneCard";
 import ShareProfileModal from "@/components/profile/ShareProfileModal";
+import MessageUserButton from "@/components/messages/MessageUserButton";
 import type { PublicProfileData } from "@/lib/public-profile";
 
 export default function PublicProfileView({
@@ -32,6 +34,7 @@ export default function PublicProfileView({
   initialData?: PublicProfileData | null;
 }) {
   const [shareModalOpen, setShareModalOpen] = useState(false);
+  const { data: session } = useSession();
   const cleanUsername = username.trim().replace(/^@+/, "").toLowerCase();
 
   const { data, isLoading, error } = useQuery<PublicProfileData | null>({
@@ -194,8 +197,16 @@ export default function PublicProfileView({
               </div>
             </div>
 
-            {/* Quick Share Button on Header */}
-            <div className="flex items-center justify-center md:justify-end shrink-0 pt-4 md:pt-0 border-t md:border-t-0 border-neutral-800">
+            {/* Quick Actions on Header */}
+            <div className="flex flex-wrap items-center justify-center md:justify-end gap-2.5 shrink-0 pt-4 md:pt-0 border-t md:border-t-0 border-neutral-800">
+              {((session?.user as any)?.username || "").toLowerCase() !==
+                (user.username || "").toLowerCase() && (
+                <MessageUserButton
+                  username={user.username}
+                  label="Encrypted DM"
+                  className="w-full sm:w-auto px-5 py-2.5 rounded-2xl shadow-md"
+                />
+              )}
               <button
                 onClick={() => setShareModalOpen(true)}
                 className="w-full sm:w-auto px-5 py-2.5 rounded-2xl bg-neutral-900 hover:bg-neutral-800 border border-neutral-700 text-xs font-bold text-white transition-all flex items-center justify-center gap-2 active:scale-95 shadow-md"

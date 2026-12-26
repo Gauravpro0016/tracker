@@ -26,10 +26,12 @@ async function provisionNewOAuthUser(params: {
   email: string;
   avatar: string;
 }) {
+  const rawBase = (params.name || "Focus User")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "")
+    .slice(0, 18) || "scholar";
+  const username = `${rawBase}${Math.floor(100000 + Math.random() * 900000)}`;
   const baseName = params.name || "Focus User";
-  const username =
-    (baseName.toLowerCase().replace(/[^a-z0-9]/g, "") || "scholar") +
-    Math.floor(1000 + Math.random() * 9000);
   const referralCode = await generateUniqueReferralCode(username);
 
   const dbUser = await User.create({
@@ -102,14 +104,6 @@ export const authConfig: NextAuthConfig = {
             return null;
           }
 
-          // Automatically apply any pending referral cookie when signing in
-          if (!user.referredBy) {
-            const refCookie = await readPendingReferralCookie();
-            if (refCookie) {
-              await applyReferralCode(user._id, refCookie).catch(() => {});
-            }
-          }
-
           return {
             id: user._id.toString(),
             name: user.name,
@@ -173,8 +167,11 @@ export const authConfig: NextAuthConfig = {
     },
   },
   callbacks: {
-    async signIn({ user, account }) {
+    async signIn({ user, account, profile }) {
       if (account?.provider === "google") {
+        if ((profile as any)?.email_verified !== true) {
+          return false;
+        }
         try {
           await connectToDatabase();
           let dbUser = await User.findOne({ email: user.email?.toLowerCase() });
@@ -242,11 +239,23 @@ export const authConfig: NextAuthConfig = {
         }
       }
 
-      if (trigger === "update" && session) {
-        token.name = session.name || token.name;
-        token.picture = session.image || token.picture;
-        token.image = session.image || token.image;
-        token.username = session.username || token.username;
+      if (trigger === "update" && token.id && mongoose.Types.ObjectId.isValid(token.id as string)) {
+        try {
+          await connectToDatabase();
+          const fresh = await User.findById(token.id, {
+            name: 1,
+            username: 1,
+            avatar: 1,
+          }).lean();
+          if (fresh) {
+            token.name = (fresh as any).name || token.name;
+            token.username = (fresh as any).username || token.username;
+            token.picture = (fresh as any).avatar || "";
+            token.image = (fresh as any).avatar || "";
+          }
+        } catch (e) {
+          console.error("JWT update sync error:", e);
+        }
       }
       return token;
     },
@@ -259,7 +268,7 @@ export const authConfig: NextAuthConfig = {
       return session;
     },
   },
-  secret: process.env.AUTH_SECRET,
+  secret: process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET,
 };
 
 export const { handlers, auth, signIn, signOut } = NextAuth(authConfig);

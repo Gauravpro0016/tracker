@@ -15,6 +15,7 @@ import {
   Gift,
 } from "lucide-react";
 import { toast } from "sonner";
+import PasswordInput from "@/components/ui/PasswordInput";
 import BrandLogo from "@/components/layout/BrandLogo";
 import {
   savePendingReferral,
@@ -190,18 +191,16 @@ function RegisterForm() {
             <label className="text-xs text-neutral-400 block mb-1 font-medium">
               Password (min. 6 chars)
             </label>
-            <div className="relative">
-              <Lock className="w-4 h-4 text-neutral-500 absolute left-3.5 top-3" />
-              <input
-                type="password"
-                required
-                minLength={6}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className="w-full pl-10 pr-3 py-2.5 bg-neutral-900 border border-neutral-800 focus:border-white rounded-xl text-xs sm:text-sm text-white placeholder-neutral-500 focus:outline-none transition-colors"
-              />
-            </div>
+            <PasswordInput
+              showLeftIcon
+              required
+              minLength={6}
+              autoComplete="new-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="••••••••"
+              className="w-full py-2.5 bg-neutral-900 border border-neutral-800 focus:border-white rounded-xl text-xs sm:text-sm text-white placeholder-neutral-500 focus:outline-none"
+            />
           </div>
 
           <div>

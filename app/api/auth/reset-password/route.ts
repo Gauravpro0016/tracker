@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
     await connectToDatabase();
 
     const user = await User.findOne({
-      resetPasswordToken: { $in: [tokenHash, token] },
+      resetPasswordToken: tokenHash,
       resetPasswordExpires: { $gt: new Date() },
     }).select("+passwordHash +resetPasswordToken +resetPasswordExpires");
 

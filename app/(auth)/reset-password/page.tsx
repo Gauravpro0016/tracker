@@ -4,6 +4,7 @@ import React, { useState, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
 import { ArrowLeft, Lock, Loader2, CheckCircle2, ShieldCheck, Key } from "lucide-react";
+import PasswordInput from "@/components/ui/PasswordInput";
 import { toast } from "sonner";
 
 function ResetPasswordForm() {
@@ -107,34 +108,30 @@ function ResetPasswordForm() {
               <label className="text-xs font-medium text-neutral-300 block mb-1.5">
                 New Password
               </label>
-              <div className="relative">
-                <Lock className="w-4 h-4 text-neutral-500 absolute left-3.5 top-3" />
-                <input
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="At least 6 characters"
-                  className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-neutral-900 border border-neutral-800 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-neutral-500"
-                />
-              </div>
+              <PasswordInput
+                showLeftIcon
+                required
+                autoComplete="new-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="At least 6 characters"
+                className="w-full py-2.5 rounded-xl bg-neutral-900 border border-neutral-800 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-neutral-500"
+              />
             </div>
 
             <div>
               <label className="text-xs font-medium text-neutral-300 block mb-1.5">
                 Confirm New Password
               </label>
-              <div className="relative">
-                <Lock className="w-4 h-4 text-neutral-500 absolute left-3.5 top-3" />
-                <input
-                  type="password"
-                  required
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="Repeat new password"
-                  className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-neutral-900 border border-neutral-800 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-neutral-500"
-                />
-              </div>
+              <PasswordInput
+                showLeftIcon
+                required
+                autoComplete="new-password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Repeat new password"
+                className="w-full py-2.5 rounded-xl bg-neutral-900 border border-neutral-800 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-neutral-500"
+              />
               {confirmPassword && password !== confirmPassword && (
                 <p className="text-[10px] text-rose-400 mt-1">Passwords do not match</p>
               )}

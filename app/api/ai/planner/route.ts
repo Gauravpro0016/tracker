@@ -40,7 +40,17 @@ export async function POST(req: NextRequest) {
     const session = await auth();
     const authUser = session?.user ? await getAuthenticatedUser(session) : null;
 
-    if (gemini && authUser && !saveToPlanner) {
+    if (gemini && !authUser) {
+      return NextResponse.json(
+        {
+          error: "Please sign in to generate an AI Study Plan.",
+          code: "AUTH_REQUIRED",
+        },
+        { status: 401 }
+      );
+    }
+
+    if (gemini && authUser) {
       const creditCheck = await checkUserCredits(authUser._id, AI_COSTS.PLANNER);
       if (!creditCheck.hasEnough) {
         return NextResponse.json(
@@ -212,7 +222,7 @@ Only output the valid JSON.`;
     }
 
     let remainingCredits: number | undefined;
-    if (gemini && authUser && !saveToPlanner) {
+    if (gemini && authUser) {
       const deducted = await consumeAICredits(
         authUser._id,
         AI_COSTS.PLANNER,

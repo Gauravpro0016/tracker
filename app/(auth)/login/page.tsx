@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { ArrowLeft, Lock, Mail, Loader2, Sparkles, Gift } from "lucide-react";
+import PasswordInput from "@/components/ui/PasswordInput";
 import { toast } from "sonner";
 import BrandLogo from "@/components/layout/BrandLogo";
 import { savePendingReferral, getPendingReferral } from "@/lib/referral-client";
@@ -12,7 +13,13 @@ import { savePendingReferral, getPendingReferral } from "@/lib/referral-client";
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const callbackUrl = searchParams.get("callbackUrl") || "/timer";
+  const rawCallback = (searchParams.get("callbackUrl") || "").trim();
+  const callbackUrl =
+    rawCallback.startsWith("/") &&
+    !rawCallback.startsWith("//") &&
+    !rawCallback.includes("\\")
+      ? rawCallback
+      : "/timer";
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -118,17 +125,15 @@ function LoginForm() {
                 Forgot password?
               </Link>
             </div>
-            <div className="relative">
-              <Lock className="w-4 h-4 text-neutral-500 absolute left-3.5 top-3" />
-              <input
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-neutral-900 border border-neutral-800 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-neutral-500"
-              />
-            </div>
+            <PasswordInput
+              showLeftIcon
+              required
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="••••••••"
+              className="w-full py-2.5 rounded-xl bg-neutral-900 border border-neutral-800 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-neutral-500"
+            />
           </div>
 
           <button

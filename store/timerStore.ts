@@ -325,6 +325,7 @@ export const useTimerStore = create<TimerState>()(
           accumulatedSeconds: 0,
           startTime: null,
           isRunning: false,
+          sessionStartedAt: null,
         });
       },
 
@@ -340,6 +341,9 @@ export const useTimerStore = create<TimerState>()(
           startTime: null,
           isRunning: false,
           sessionStartedAt: null,
+          lastSessionSavedAt: null,
+          pomodoroPhase: "focus",
+          secondsLeft: get().pomodoroConfig.focusMinutes * 60,
         });
       },
 
@@ -347,6 +351,7 @@ export const useTimerStore = create<TimerState>()(
         set((state) => {
           const updated = { ...state.pomodoroConfig, ...config };
           let newSecondsLeft = state.secondsLeft;
+          let newTargetSeconds = state.targetSeconds;
           if (state.mode === "pomodoro" && !state.isRunning) {
             if (state.pomodoroPhase === "focus") {
               newSecondsLeft = updated.focusMinutes * 60;
@@ -355,10 +360,12 @@ export const useTimerStore = create<TimerState>()(
             } else {
               newSecondsLeft = updated.longBreakMinutes * 60;
             }
+            newTargetSeconds = newSecondsLeft;
           }
           return {
             pomodoroConfig: updated,
             secondsLeft: newSecondsLeft,
+            targetSeconds: newTargetSeconds,
           };
         });
       },
@@ -381,8 +388,9 @@ export const useTimerStore = create<TimerState>()(
           return { finished: false };
         }
 
-        // Countdown / Pomodoro counts down
-        const effectiveLeft = Math.max(0, state.secondsLeft - delta);
+        // Cap delta so waking from laptop sleep never logs multi-hour phantom durations
+        const effectiveDelta = Math.min(Math.max(0, delta), state.secondsLeft);
+        const effectiveLeft = Math.max(0, state.secondsLeft - effectiveDelta);
 
         if (effectiveLeft <= 0) {
           // Timer finished!
@@ -400,17 +408,20 @@ export const useTimerStore = create<TimerState>()(
             });
           } catch (e) {}
 
-          const totalDuration = accumulatedSeconds + delta;
+          const totalDuration = accumulatedSeconds + effectiveDelta;
 
           let sessionDataToSave = null;
-          if (mode === "countdown" || (mode === "pomodoro" && pomodoroPhase === "focus")) {
+          if (
+            totalDuration > 0 &&
+            (mode === "countdown" || (mode === "pomodoro" && pomodoroPhase === "focus"))
+          ) {
             sessionDataToSave = {
               subjectId: currentSubjectId,
               task: currentTask || (mode === "pomodoro" ? "Pomodoro Focus" : "Countdown Session"),
               mode,
-              durationSeconds: totalDuration > 0 ? totalDuration : (mode === "pomodoro" ? pomodoroConfig.focusMinutes * 60 : state.targetSeconds),
-              startedAt: sessionStartedAt || new Date(now - (totalDuration * 1000)).toISOString(),
-              endedAt: new Date().toISOString(),
+              durationSeconds: totalDuration,
+              startedAt: sessionStartedAt || new Date(now - totalDuration * 1000).toISOString(),
+              endedAt: new Date(now).toISOString(),
             };
           }
 

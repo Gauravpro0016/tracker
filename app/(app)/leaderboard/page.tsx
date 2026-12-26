@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { useSession } from "next-auth/react";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
+import MessageUserButton from "@/components/messages/MessageUserButton";
 import {
   Trophy,
   Flame,
@@ -375,13 +376,20 @@ export default function LeaderboardPage() {
                   </div>
                 </div>
 
-                <div className="text-right shrink-0">
-                  <span className="font-mono font-bold text-white text-sm block">
-                    {item.totalHours}h
-                  </span>
-                  <span className="text-[10px] text-neutral-500 font-mono">
-                    {item.sessionsCount || 0} sess
-                  </span>
+                <div className="flex items-center gap-2 shrink-0">
+                  <div className="text-right">
+                    <span className="font-mono font-bold text-white text-sm block">
+                      {item.totalHours}h
+                    </span>
+                    <span className="text-[10px] text-neutral-500 font-mono">
+                      {item.sessionsCount || 0} sess
+                    </span>
+                  </div>
+                  {!isCurrent &&
+                    !String(item.userId || "").startsWith("mock-") &&
+                    item.username && (
+                      <MessageUserButton username={item.username} compact />
+                    )}
                 </div>
               </div>
             );
@@ -489,9 +497,19 @@ export default function LeaderboardPage() {
 
                     {/* Total Hours */}
                     <td className="py-3.5 px-4 text-right">
-                      <span className="font-mono font-bold text-white text-sm">
-                        {item.totalHours} hrs
-                      </span>
+                      <div className="inline-flex items-center justify-end gap-2.5">
+                        <span className="font-mono font-bold text-white text-sm">
+                          {item.totalHours} hrs
+                        </span>
+                        {!isCurrent &&
+                          !String(item.userId || "").startsWith("mock-") &&
+                          item.username && (
+                            <MessageUserButton
+                              username={item.username}
+                              compact
+                            />
+                          )}
+                      </div>
                     </td>
                   </tr>
                 );

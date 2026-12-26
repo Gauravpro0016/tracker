@@ -41,6 +41,7 @@ const ROUTE_TITLES: Record<string, string> = {
   "/analytics": "Analytics",
   "/report": "Weekly Report",
   "/leaderboard": "Rankings",
+  "/groups": "Study Groups",
   "/music": "Music Hub",
   "/profile": "Profile & Achievements",
   "/appearance": "Appearance",
@@ -51,7 +52,13 @@ export default function AppHeader({ setMobileOpen, toggleFullscreen }: HeaderPro
   const pathname = usePathname();
   const currentTitle =
     ROUTE_TITLES[pathname] ||
-    (pathname.startsWith("/profile/") || pathname.startsWith("/u/") ? "Profile" : "Workspace");
+    (pathname.startsWith("/groups/dm/")
+      ? "Encrypted Direct Chat"
+      : pathname.startsWith("/groups/")
+      ? "Study Group Room"
+      : pathname.startsWith("/profile/") || pathname.startsWith("/u/")
+      ? "Profile"
+      : "Workspace");
   const { data: session, status: authStatus } = useSession();
   const { isRunning, mode, secondsLeft, accumulatedSeconds, startTime, pause, resume } = useTimerStore();
 

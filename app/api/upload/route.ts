@@ -2,11 +2,27 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { getAuthenticatedUser } from "@/lib/auth-user";
 import { v2 as cloudinary } from "cloudinary";
+import { enforceRateLimit, rateLimitResponse } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
 const SAFE_FOLDER_REGEX = /^focusdesk(\/[a-z0-9_-]{1,40})?$/i;
-const MAX_UPLOAD_BYTES = 50 * 1024 * 1024; // 50MB
+const MAX_UPLOAD_BYTES = 20 * 1024 * 1024; // 20MB
+const ALLOWED_UPLOAD_MIMES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+  "video/mp4",
+  "video/webm",
+  "audio/mpeg",
+  "audio/mp3",
+  "audio/wav",
+  "audio/ogg",
+  "audio/webm",
+  "audio/mp4",
+  "application/pdf",
+]);
 
 function sanitizeFolder(raw: unknown): string {
   if (typeof raw !== "string") return "focusdesk";
@@ -22,6 +38,13 @@ cloudinary.config({
 
 export async function POST(req: NextRequest) {
   try {
+    const rate = enforceRateLimit(req, {
+      keyPrefix: "upload",
+      limit: 20,
+      windowMs: 5 * 60 * 1000,
+    });
+    if (!rate.allowed) return rateLimitResponse(rate);
+
     const session = await auth();
     const user = await getAuthenticatedUser(session);
     if (!user) {
@@ -51,17 +74,15 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: "No file provided" }, { status: 400 });
       }
       if (file.size > MAX_UPLOAD_BYTES) {
-        return NextResponse.json({ error: "File exceeds 50MB limit" }, { status: 400 });
+        return NextResponse.json({ error: "File exceeds 20MB limit" }, { status: 400 });
       }
-      const mime = (file.type || "").toLowerCase();
-      if (
-        mime &&
-        !mime.startsWith("image/") &&
-        !mime.startsWith("video/") &&
-        !mime.startsWith("audio/") &&
-        mime !== "application/pdf"
-      ) {
-        return NextResponse.json({ error: "Unsupported file type" }, { status: 400 });
+      const mime = (file.type || "").toLowerCase().split(";")[0].trim();
+      // Strict allowlist: excludes image/svg+xml, text/html, empty MIME, and scripts
+      if (!mime || !ALLOWED_UPLOAD_MIMES.has(mime)) {
+        return NextResponse.json(
+          { error: "Unsupported file type. SVG and HTML uploads are not allowed." },
+          { status: 400 }
+        );
       }
 
       const bytes = await file.arrayBuffer();
@@ -110,7 +131,7 @@ export async function POST(req: NextRequest) {
   } catch (error: any) {
     console.error("Cloudinary upload error:", error);
     return NextResponse.json(
-      { error: error.message || "Failed to handle upload" },
+      { error: "Failed to handle upload" },
       { status: 500 }
     );
   }
