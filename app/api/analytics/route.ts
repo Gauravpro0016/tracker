@@ -6,7 +6,7 @@ import StudySession from "@/models/StudySession";
 import User from "@/models/User";
 import Subject from "@/models/Subject";
 import mongoose from "mongoose";
-import { calculateStreaks } from "@/lib/streak";
+import { calculateStreaks, resolveSafeTimezone } from "@/lib/streak";
 import { getCachedAsync, setCachedAsync } from "@/lib/server-cache";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +20,16 @@ export async function GET(req: NextRequest) {
     }
 
     const { searchParams } = new URL(req.url);
-    const range = searchParams.get("range") || "week"; // today, week, month, year, all, custom
+    const rawRange = searchParams.get("range") || "week"; // today, week, month, year, all, custom
+    const range =
+      rawRange === "today" ||
+      rawRange === "week" ||
+      rawRange === "month" ||
+      rawRange === "year" ||
+      rawRange === "all" ||
+      rawRange === "custom"
+        ? rawRange
+        : "week";
     const customFrom = searchParams.get("from");
     const customTo = searchParams.get("to");
     const exportCsv = searchParams.get("export") === "csv";
@@ -38,7 +47,9 @@ export async function GET(req: NextRequest) {
 
     await connectToDatabase();
 
-    const userTimezone = user.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+    const userTimezone = resolveSafeTimezone(
+      user.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"
+    );
     const dailyMinMinutes = user.settings?.dailyMinimumMinutes || 15;
     const userObjectId = user._id as mongoose.Types.ObjectId;
 
@@ -65,6 +76,19 @@ export async function GET(req: NextRequest) {
     } else if (range === "year") {
       startDate.setDate(now.getDate() - 364);
       startDate.setHours(0, 0, 0, 0);
+    } else if (range === "all") {
+      if (allUserSessions.length > 0) {
+        let minTime = now.getTime();
+        for (const s of allUserSessions) {
+          const t = new Date(s.startedAt).getTime();
+          if (!Number.isNaN(t) && t < minTime) minTime = t;
+        }
+        startDate = new Date(minTime);
+        startDate.setHours(0, 0, 0, 0);
+      } else {
+        startDate.setDate(now.getDate() - 29);
+        startDate.setHours(0, 0, 0, 0);
+      }
     } else if (range === "custom" && customFrom && customTo) {
       const fromDate = new Date(customFrom);
       const toDate = new Date(customTo);
@@ -138,7 +162,10 @@ export async function GET(req: NextRequest) {
     const dayMap = new Map<string, { totalSeconds: number; sessionsCount: number }>();
     dailyAggregation.forEach((item) => dayMap.set(item._id, item));
 
-    const cursor = new Date(startDate);
+    const maxChartStart = new Date(now);
+    maxChartStart.setDate(now.getDate() - 365);
+    maxChartStart.setHours(0, 0, 0, 0);
+    const cursor = startDate < maxChartStart ? new Date(maxChartStart) : new Date(startDate);
     while (cursor <= now) {
       const dStr = cursor.toLocaleDateString("en-CA", { timeZone: userTimezone });
       const found = dayMap.get(dStr);

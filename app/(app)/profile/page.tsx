@@ -569,16 +569,26 @@ function ProfileContent() {
                 <Share2 className="w-3 h-3 text-amber-400" />
                 <span>Share Profile</span>
               </button>
-              <a
-                href={`/u/${user?.username || (session.user as any)?.username || ""}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border border-neutral-800 bg-neutral-900 hover:bg-neutral-800 hover:border-neutral-700 text-[11px] font-medium text-neutral-400 hover:text-white transition-colors"
-                title="View your public scholar profile"
-              >
-                <ExternalLink className="w-3 h-3 text-neutral-400" />
-                <span>Public View</span>
-              </a>
+              {user?.username || (session.user as any)?.username ? (
+                <a
+                  href={`/u/${encodeURIComponent(user?.username || (session.user as any)?.username)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border border-neutral-800 bg-neutral-900 hover:bg-neutral-800 hover:border-neutral-700 text-[11px] font-medium text-neutral-400 hover:text-white transition-colors"
+                  title="View your public scholar profile"
+                >
+                  <ExternalLink className="w-3 h-3 text-neutral-400" />
+                  <span>Public View</span>
+                </a>
+              ) : (
+                <span
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border border-neutral-800 bg-neutral-900/50 text-[11px] font-medium text-neutral-500 cursor-not-allowed"
+                  title="Loading your public profile link..."
+                >
+                  <Loader2 className="w-3 h-3 animate-spin text-neutral-500" />
+                  <span>Public View</span>
+                </span>
+              )}
               <button
                 type="button"
                 onClick={() => window.dispatchEvent(new CustomEvent("focusdesk:open-onboarding"))}

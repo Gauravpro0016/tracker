@@ -122,8 +122,10 @@ export async function getOrSetCache<T>(
     }
 
     const fresh = await fetcher();
-    setCachedValue(key, fresh, Math.min(ttlMs, 15 * 1000));
-    void redisSetJson(namespaced(key), fresh, ttlMs);
+    if (fresh !== null && fresh !== undefined) {
+      setCachedValue(key, fresh, Math.min(ttlMs, 15 * 1000));
+      await redisSetJson(namespaced(key), fresh, ttlMs);
+    }
     return { data: fresh, hit: "miss" as const };
   })();
 

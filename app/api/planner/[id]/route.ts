@@ -35,6 +35,13 @@ export async function PATCH(
         return NextResponse.json({ error: "Invalid exam update" }, { status: 400 });
       }
       const updates: Record<string, any> = { ...parsed.data };
+      if (updates.examDate !== undefined) {
+        const parsedDate = new Date(updates.examDate);
+        if (Number.isNaN(parsedDate.getTime())) {
+          return NextResponse.json({ error: "Invalid exam date" }, { status: 400 });
+        }
+        updates.examDate = parsedDate;
+      }
       if (updates.subjectId && !isValidObjectId(updates.subjectId)) {
         updates.subjectId = null;
       }

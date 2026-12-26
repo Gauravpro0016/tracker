@@ -22,24 +22,35 @@ import {
 import AchievementsGrid from "@/components/achievements/AchievementsGrid";
 import NextMilestoneCard from "@/components/achievements/NextMilestoneCard";
 import ShareProfileModal from "@/components/profile/ShareProfileModal";
+import type { PublicProfileData } from "@/lib/public-profile";
 
-export default function PublicProfileView({ username }: { username: string }) {
+export default function PublicProfileView({
+  username,
+  initialData,
+}: {
+  username: string;
+  initialData?: PublicProfileData | null;
+}) {
   const [shareModalOpen, setShareModalOpen] = useState(false);
+  const cleanUsername = username.trim().replace(/^@+/, "").toLowerCase();
 
-  const { data, isLoading, error } = useQuery({
-    queryKey: ["publicProfile", username],
+  const { data, isLoading, error } = useQuery<PublicProfileData | null>({
+    queryKey: ["publicProfile", cleanUsername],
     queryFn: async () => {
-      const res = await fetch(`/api/users/${username}`);
+      const res = await fetch(`/api/users/${encodeURIComponent(cleanUsername)}`);
       if (!res.ok) {
         if (res.status === 404) throw new Error("Scholar not found");
         throw new Error("Failed to load profile");
       }
       return res.json();
     },
+    initialData: initialData ?? undefined,
+    enabled: Boolean(cleanUsername) && initialData !== null,
+    retry: 1,
     staleTime: 60 * 1000,
   });
 
-  if (isLoading) {
+  if (isLoading && initialData === undefined) {
     return (
       <div className="min-h-screen bg-black text-white flex flex-col items-center justify-center space-y-4 px-4">
         <Loader2 className="w-8 h-8 text-neutral-400 animate-spin" />

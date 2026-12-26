@@ -1,29 +1,29 @@
 import { Metadata } from "next";
 import PublicProfileView from "./PublicProfileView";
 import { getSiteUrl } from "@/lib/site-url";
+import { getPublicProfileData, normalizePublicUsername } from "@/lib/public-profile";
+
+export const dynamic = "force-dynamic";
 
 interface Props {
   params: { username: string };
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const username = params.username.toLowerCase();
+  const username = normalizePublicUsername(params.username);
   const baseUrl = getSiteUrl();
 
   try {
-    const res = await fetch(`${baseUrl}/api/users/${encodeURIComponent(username)}`, {
-      next: { revalidate: 60 },
-    });
-    if (!res.ok) {
+    const { data } = await getPublicProfileData(username);
+    if (!data) {
       return {
         title: "Scholar Profile",
         description:
           "Explore verified study hours, daily focus streaks, subject distribution, and Bronze-to-Diamond milestone achievements on FocusDesk.",
       };
     }
-    const data = await res.json();
-    const { user, stats, achievements } = data;
 
+    const { user, stats, achievements } = data;
     const title = `${user.name} (@${user.username}) — Study Profile`;
     const description = `${user.name} has logged ${stats.totalHours} hours of deep work with a ${stats.currentStreak}-day streak and unlocked ${achievements?.totalUnlocked || 0} milestone badges on FocusDesk.`;
 
@@ -54,6 +54,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   }
 }
 
-export default function PublicProfilePage({ params }: Props) {
-  return <PublicProfileView username={params.username} />;
+export default async function PublicProfilePage({ params }: Props) {
+  const cleanUsername = normalizePublicUsername(params.username);
+  let initialData = null;
+  try {
+    const res = await getPublicProfileData(cleanUsername);
+    initialData = res.data;
+  } catch {
+    initialData = null;
+  }
+
+  return <PublicProfileView username={cleanUsername} initialData={initialData} />;
 }

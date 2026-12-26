@@ -7,10 +7,11 @@ import StudySession from "@/models/StudySession";
 import Subject from "@/models/Subject";
 import Task from "@/models/Task";
 import HabitLog from "@/models/HabitLog";
-import { calculateStreaks } from "@/lib/streak";
+import { calculateStreaks, resolveSafeTimezone } from "@/lib/streak";
 import { isSmtpConfigured, sendWeeklyReportEmail } from "@/lib/mailer";
 import { enforceRateLimit, rateLimitResponse } from "@/lib/rate-limit";
 import { getOrSetCache } from "@/lib/server-cache";
+import { getSiteUrl } from "@/lib/site-url";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +35,7 @@ function getMondayOfWeek(referenceDate: Date, weekOffset: number): Date {
 
 async function generateWeeklyReportData(user: any, weekOffset: number) {
   const userObjectId = user._id as mongoose.Types.ObjectId;
-  const userTimezone = user.timezone || "UTC";
+  const userTimezone = resolveSafeTimezone(user.timezone || "UTC");
   const dailyMinMinutes = user.settings?.dailyMinimumMinutes || 15;
   const dailyGoalMinutes = user.dailyGoalMinutes || 120;
 
@@ -339,8 +340,7 @@ export async function POST(req: NextRequest) {
     void Subject;
 
     const report = await generateWeeklyReportData(user, weekOffset);
-    const configuredBase = (process.env.NEXTAUTH_URL || "").trim().replace(/\/+$/, "");
-    const origin = configuredBase || req.nextUrl.origin || "https://focusdesk.app";
+    const origin = getSiteUrl() || req.nextUrl.origin;
 
     const result = await sendWeeklyReportEmail({
       to: user.email,

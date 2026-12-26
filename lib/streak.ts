@@ -9,11 +9,22 @@ export interface StreakResult {
   historyMap: Record<string, number>; // dateString -> totalSeconds
 }
 
+export function resolveSafeTimezone(tz?: string): string {
+  const candidate = (tz || "UTC").trim() || "UTC";
+  try {
+    new Date().toLocaleDateString("en-CA", { timeZone: candidate });
+    return candidate;
+  } catch {
+    return "UTC";
+  }
+}
+
 export function calculateStreaks(
   sessions: Array<{ startedAt: Date | string; durationSeconds: number }>,
   userTimezone: string = "UTC",
   dailyMinimumMinutes: number = 15
 ): StreakResult {
+  const safeTimezone = resolveSafeTimezone(userTimezone);
   const dailyMinimumSeconds = dailyMinimumMinutes * 60;
   const historyMap: Record<string, number> = {};
 
@@ -23,16 +34,16 @@ export function calculateStreaks(
     if (isNaN(d.getTime())) return;
 
     // Format date in specified timezone
-    const dateStr = d.toLocaleDateString("en-CA", { timeZone: userTimezone }); // YYYY-MM-DD
+    const dateStr = d.toLocaleDateString("en-CA", { timeZone: safeTimezone }); // YYYY-MM-DD
     historyMap[dateStr] = (historyMap[dateStr] || 0) + (session.durationSeconds || 0);
   });
 
   // Determine today and yesterday in user's timezone
   const now = new Date();
-  const todayStr = now.toLocaleDateString("en-CA", { timeZone: userTimezone });
+  const todayStr = now.toLocaleDateString("en-CA", { timeZone: safeTimezone });
 
   const yesterdayDate = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-  const yesterdayStr = yesterdayDate.toLocaleDateString("en-CA", { timeZone: userTimezone });
+  const yesterdayStr = yesterdayDate.toLocaleDateString("en-CA", { timeZone: safeTimezone });
 
   const todayStudiedSeconds = historyMap[todayStr] || 0;
   const todayQualified = todayStudiedSeconds >= dailyMinimumSeconds;
@@ -56,7 +67,7 @@ export function calculateStreaks(
     // Walk back day by day from yesterday
     let prev = new Date(yesterdayDate);
     while (true) {
-      const prevStr = prev.toLocaleDateString("en-CA", { timeZone: userTimezone });
+      const prevStr = prev.toLocaleDateString("en-CA", { timeZone: safeTimezone });
       if (studySet.has(prevStr)) {
         currentStreak++;
         prev = new Date(prev.getTime() - 24 * 60 * 60 * 1000);
@@ -69,7 +80,7 @@ export function calculateStreaks(
     currentStreak = 1;
     let prev = new Date(yesterdayDate.getTime() - 24 * 60 * 60 * 1000);
     while (true) {
-      const prevStr = prev.toLocaleDateString("en-CA", { timeZone: userTimezone });
+      const prevStr = prev.toLocaleDateString("en-CA", { timeZone: safeTimezone });
       if (studySet.has(prevStr)) {
         currentStreak++;
         prev = new Date(prev.getTime() - 24 * 60 * 60 * 1000);
