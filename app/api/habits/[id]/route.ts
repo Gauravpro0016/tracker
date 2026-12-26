@@ -5,6 +5,7 @@ import connectToDatabase from "@/lib/mongodb";
 import Habit from "@/models/Habit";
 import HabitLog from "@/models/HabitLog";
 import { isValidObjectId } from "@/lib/security";
+import { invalidateCachePrefixAsync } from "@/lib/server-cache";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +28,7 @@ export async function DELETE(
     await Promise.all([
       Habit.findOneAndDelete({ _id: params.id, userId: user._id.toString() }),
       HabitLog.deleteMany({ habitId: params.id, userId: user._id.toString() }),
+      invalidateCachePrefixAsync(`weeklyReport:${user._id.toString()}:`),
     ]);
 
     return NextResponse.json({ message: "Habit deleted" });

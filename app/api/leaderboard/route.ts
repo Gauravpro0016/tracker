@@ -5,7 +5,7 @@ import connectToDatabase from "@/lib/mongodb";
 import StudySession from "@/models/StudySession";
 import User from "@/models/User";
 import { calculateStreaks } from "@/lib/streak";
-import { getCachedValue, setCachedValue } from "@/lib/server-cache";
+import { getOrSetCache } from "@/lib/server-cache";
 import mongoose from "mongoose";
 
 export const dynamic = "force-dynamic";
@@ -24,8 +24,6 @@ export async function GET(req: NextRequest) {
     const parsedLimit = parseInt(searchParams.get("limit") || "50", 10);
     const limit = Number.isNaN(parsedLimit) ? 50 : Math.max(1, Math.min(100, parsedLimit));
 
-    await connectToDatabase();
-
     const getTierInfo = (hours: number) => {
       if (hours >= 250) return { tier: "Diamond Legend", badge: "👑", rankClass: "text-amber-300" };
       if (hours >= 100) return { tier: "Platinum Master", badge: "💎", rankClass: "text-cyan-300" };
@@ -36,138 +34,142 @@ export async function GET(req: NextRequest) {
     };
 
     const cacheKey = `leaderboard:${range}:${limit}`;
-    let leaderboard = getCachedValue<any[]>(cacheKey);
+    const { data: leaderboard, cacheHit } = await getOrSetCache<any[]>(
+      cacheKey,
+      60 * 1000,
+      async () => {
+        await connectToDatabase();
 
-    if (!leaderboard) {
-      const now = new Date();
-      const matchFilter: any = {};
+        const now = new Date();
+        const matchFilter: any = {};
 
-      if (range === "today") {
-        const todayStart = new Date();
-        todayStart.setHours(0, 0, 0, 0);
-        matchFilter.startedAt = { $gte: todayStart };
-      } else if (range === "week") {
-        const weekStart = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-        matchFilter.startedAt = { $gte: weekStart };
-      } else if (range === "month") {
-        const monthStart = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-        matchFilter.startedAt = { $gte: monthStart };
+        if (range === "today") {
+          const todayStart = new Date();
+          todayStart.setHours(0, 0, 0, 0);
+          matchFilter.startedAt = { $gte: todayStart };
+        } else if (range === "week") {
+          const weekStart = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+          matchFilter.startedAt = { $gte: weekStart };
+        } else if (range === "month") {
+          const monthStart = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+          matchFilter.startedAt = { $gte: monthStart };
+        }
+
+        // Aggregate total focus time per user
+        const userStats = await StudySession.aggregate([
+          { $match: matchFilter },
+          {
+            $group: {
+              _id: "$userId",
+              totalSeconds: { $sum: "$durationSeconds" },
+              sessionsCount: { $sum: 1 },
+              latestSessionAt: { $max: "$startedAt" },
+            },
+          },
+          { $sort: { totalSeconds: -1 } },
+          { $limit: limit },
+        ]);
+
+        const userIds = userStats.map((s) => s._id).filter(Boolean);
+
+        // Fetch user profiles and last-60-day sessions in parallel
+        const sixtyDaysAgo = new Date(now.getTime() - 60 * 24 * 60 * 60 * 1000);
+        const [users, recentSessions] = await Promise.all([
+          User.find(
+            { _id: { $in: userIds } },
+            { name: 1, username: 1, avatar: 1, timezone: 1, createdAt: 1 }
+          ).lean(),
+          StudySession.find(
+            {
+              userId: { $in: userIds },
+              startedAt: { $gte: sixtyDaysAgo },
+            },
+            { userId: 1, startedAt: 1, durationSeconds: 1 }
+          ).lean(),
+        ]);
+
+        const userMap = new Map(users.map((u: any) => [u._id.toString(), u]));
+        const sessionsByUser = new Map<string, Array<{ startedAt: Date; durationSeconds: number }>>();
+        recentSessions.forEach((s: any) => {
+          const uid = s.userId.toString();
+          if (!sessionsByUser.has(uid)) sessionsByUser.set(uid, []);
+          sessionsByUser.get(uid)!.push({ startedAt: s.startedAt, durationSeconds: s.durationSeconds });
+        });
+
+        let rows = userStats.map((stat, index) => {
+          const userDoc: any = userMap.get(stat._id.toString());
+          const userSessions = sessionsByUser.get(stat._id.toString()) || [];
+          const streakInfo = calculateStreaks(userSessions, userDoc?.timezone || "UTC");
+          const totalHours = Number((stat.totalSeconds / 3600).toFixed(1));
+          const tierInfo = getTierInfo(totalHours);
+
+          return {
+            rank: index + 1,
+            userId: stat._id.toString(),
+            name: userDoc?.name || "Focus Scholar",
+            username: userDoc?.username || `scholar_${stat._id.toString().slice(-4)}`,
+            avatar: userDoc?.avatar || "",
+            totalHours,
+            totalSeconds: stat.totalSeconds,
+            sessionsCount: stat.sessionsCount,
+            streak: streakInfo.currentStreak,
+            tier: tierInfo.tier,
+            tierBadge: tierInfo.badge,
+          };
+        });
+
+        // Provide default community scholars if fewer than 3 users exist (for vibrant UI)
+        if (rows.length < 3) {
+          const communityPioneers = [
+            {
+              rank: 0,
+              userId: "mock-pioneer-1",
+              name: "Marcus Aurelius",
+              username: "stoic_focus",
+              avatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80",
+              totalHours: 42.5,
+              totalSeconds: 42.5 * 3600,
+              sessionsCount: 38,
+              streak: 14,
+              tier: "Silver Scholar",
+              tierBadge: "🥈",
+            },
+            {
+              rank: 0,
+              userId: "mock-pioneer-2",
+              name: "Dr. Marie Curie",
+              username: "rad_focus",
+              avatar: "https://images.unsplash.com/photo-1580489944761-15a19d654956?w=100&auto=format&fit=crop&q=80",
+              totalHours: 36.8,
+              totalSeconds: 36.8 * 3600,
+              sessionsCount: 29,
+              streak: 9,
+              tier: "Silver Scholar",
+              tierBadge: "🥈",
+            },
+            {
+              rank: 0,
+              userId: "mock-pioneer-3",
+              name: "Nikola Tesla",
+              username: "frequency369",
+              avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100&auto=format&fit=crop&q=80",
+              totalHours: 28.2,
+              totalSeconds: 28.2 * 3600,
+              sessionsCount: 22,
+              streak: 7,
+              tier: "Silver Scholar",
+              tierBadge: "🥈",
+            },
+          ];
+
+          const combined = [...rows, ...communityPioneers.filter((cp) => !rows.some((l) => l.name === cp.name))];
+          combined.sort((a, b) => b.totalSeconds - a.totalSeconds);
+          rows = combined.map((item, idx) => ({ ...item, rank: idx + 1 }));
+        }
+
+        return rows;
       }
-
-      // Aggregate total focus time per user
-      const userStats = await StudySession.aggregate([
-        { $match: matchFilter },
-        {
-          $group: {
-            _id: "$userId",
-            totalSeconds: { $sum: "$durationSeconds" },
-            sessionsCount: { $sum: 1 },
-            latestSessionAt: { $max: "$startedAt" },
-          },
-        },
-        { $sort: { totalSeconds: -1 } },
-        { $limit: limit },
-      ]);
-
-      const userIds = userStats.map((s) => s._id).filter(Boolean);
-
-      // Fetch user profiles
-      const users = await User.find(
-        { _id: { $in: userIds } },
-        { name: 1, username: 1, avatar: 1, timezone: 1, createdAt: 1 }
-      ).lean();
-      const userMap = new Map(users.map((u: any) => [u._id.toString(), u]));
-
-      // Fetch sessions in the last 60 days to calculate live streaks for ranked scholars
-      const sixtyDaysAgo = new Date(now.getTime() - 60 * 24 * 60 * 60 * 1000);
-      const recentSessions = await StudySession.find(
-        {
-          userId: { $in: userIds },
-          startedAt: { $gte: sixtyDaysAgo },
-        },
-        { userId: 1, startedAt: 1, durationSeconds: 1 }
-      ).lean();
-
-      const sessionsByUser = new Map<string, Array<{ startedAt: Date; durationSeconds: number }>>();
-      recentSessions.forEach((s: any) => {
-        const uid = s.userId.toString();
-        if (!sessionsByUser.has(uid)) sessionsByUser.set(uid, []);
-        sessionsByUser.get(uid)!.push({ startedAt: s.startedAt, durationSeconds: s.durationSeconds });
-      });
-
-      leaderboard = userStats.map((stat, index) => {
-        const userDoc: any = userMap.get(stat._id.toString());
-        const userSessions = sessionsByUser.get(stat._id.toString()) || [];
-        const streakInfo = calculateStreaks(userSessions, userDoc?.timezone || "UTC");
-        const totalHours = Number((stat.totalSeconds / 3600).toFixed(1));
-        const tierInfo = getTierInfo(totalHours);
-
-        return {
-          rank: index + 1,
-          userId: stat._id.toString(),
-          name: userDoc?.name || "Focus Scholar",
-          username: userDoc?.username || `scholar_${stat._id.toString().slice(-4)}`,
-          avatar: userDoc?.avatar || "",
-          totalHours,
-          totalSeconds: stat.totalSeconds,
-          sessionsCount: stat.sessionsCount,
-          streak: streakInfo.currentStreak,
-          tier: tierInfo.tier,
-          tierBadge: tierInfo.badge,
-        };
-      });
-
-      // Provide default community scholars if fewer than 3 users exist (for vibrant UI)
-      if (leaderboard.length < 3) {
-        const communityPioneers = [
-          {
-            rank: 0,
-            userId: "mock-pioneer-1",
-            name: "Marcus Aurelius",
-            username: "stoic_focus",
-            avatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80",
-            totalHours: 42.5,
-            totalSeconds: 42.5 * 3600,
-            sessionsCount: 38,
-            streak: 14,
-            tier: "Silver Scholar",
-            tierBadge: "🥈",
-          },
-          {
-            rank: 0,
-            userId: "mock-pioneer-2",
-            name: "Dr. Marie Curie",
-            username: "rad_focus",
-            avatar: "https://images.unsplash.com/photo-1580489944761-15a19d654956?w=100&auto=format&fit=crop&q=80",
-            totalHours: 36.8,
-            totalSeconds: 36.8 * 3600,
-            sessionsCount: 29,
-            streak: 9,
-            tier: "Silver Scholar",
-            tierBadge: "🥈",
-          },
-          {
-            rank: 0,
-            userId: "mock-pioneer-3",
-            name: "Nikola Tesla",
-            username: "frequency369",
-            avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100&auto=format&fit=crop&q=80",
-            totalHours: 28.2,
-            totalSeconds: 28.2 * 3600,
-            sessionsCount: 22,
-            streak: 7,
-            tier: "Silver Scholar",
-            tierBadge: "🥈",
-          },
-        ];
-
-        const combined = [...leaderboard, ...communityPioneers.filter((cp) => !leaderboard!.some((l) => l.name === cp.name))];
-        combined.sort((a, b) => b.totalSeconds - a.totalSeconds);
-        leaderboard = combined.map((item, idx) => ({ ...item, rank: idx + 1 }));
-      }
-
-      setCachedValue(cacheKey, leaderboard, 25 * 1000);
-    }
+    );
 
     // Current user's ranking position
     let currentUserRank: any = null;
@@ -186,14 +188,25 @@ export async function GET(req: NextRequest) {
               : 0,
         };
       } else {
-        // User has not logged study sessions in this timeframe
-        const userAllSessions = await StudySession.find(
-          { userId: user._id as mongoose.Types.ObjectId },
-          { startedAt: 1, durationSeconds: 1 }
-        ).lean();
+        const { data: fallbackRank } = await getOrSetCache(
+          `leaderboard:user:${currentUserIdStr}`,
+          30 * 1000,
+          async () => {
+            await connectToDatabase();
+            const userAllSessions = await StudySession.find(
+              { userId: user._id as mongoose.Types.ObjectId },
+              { startedAt: 1, durationSeconds: 1 }
+            ).lean();
 
-        const userStreak = calculateStreaks(userAllSessions, user.timezone || "UTC");
-        const userTier = getTierInfo(0);
+            const userStreak = calculateStreaks(userAllSessions, user.timezone || "UTC");
+            const userTier = getTierInfo(0);
+            return {
+              streak: userStreak.currentStreak,
+              tier: userTier.tier,
+              tierBadge: userTier.badge,
+            };
+          }
+        );
 
         currentUserRank = {
           rank: leaderboard.length + 1,
@@ -204,21 +217,28 @@ export async function GET(req: NextRequest) {
           totalHours: 0,
           totalSeconds: 0,
           sessionsCount: 0,
-          streak: userStreak.currentStreak,
-          tier: userTier.tier,
-          tierBadge: userTier.badge,
+          streak: fallbackRank.streak,
+          tier: fallbackRank.tier,
+          tierBadge: fallbackRank.tierBadge,
           isCurrentUser: true,
           hoursToNextRank: leaderboard.length > 0 ? Number((leaderboard[leaderboard.length - 1].totalHours + 0.1).toFixed(1)) : 0.5,
         };
       }
     }
 
-    return NextResponse.json({
-      range,
-      leaderboard,
-      currentUserRank,
-      totalScholars: leaderboard.length,
-    });
+    return NextResponse.json(
+      {
+        range,
+        leaderboard,
+        currentUserRank,
+        totalScholars: leaderboard.length,
+      },
+      {
+        headers: {
+          "X-Cache": cacheHit,
+        },
+      }
+    );
   } catch (error: any) {
     console.error("GET /api/leaderboard error:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });

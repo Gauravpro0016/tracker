@@ -92,7 +92,7 @@ const WORKSPACE_COMPARISON = [
   },
 ];
 
-export default function LandingPage() {
+export default function LandingPage({ siteUrl = "https://focusdesks.vercel.app" }: { siteUrl?: string }) {
   const { data: session } = useSession();
   const heroRef = useRef<HTMLDivElement>(null);
   const featuresRef = useRef<HTMLDivElement>(null);
@@ -269,21 +269,21 @@ export default function LandingPage() {
                 position: 1,
                 name: "Plan study blocks and exam countdowns",
                 text: "Schedule daily 25-minute or 50-minute focus blocks in the Study Planner, set exam target dates, and export blocks to your calendar via .ics.",
-                url: "https://focusdesk.app/planner",
+                url: `${siteUrl}/planner`,
               },
               {
                 "@type": "HowToStep",
                 position: 2,
                 name: "Run a distraction-free Pomodoro focus session and capture toggle notes",
                 text: "Launch the Focus Timer in 1 click, enable Strict Focus tab guard and 20-20-20 eye care, and capture Q&A toggle notes or ask the AI Study Coach.",
-                url: "https://focusdesk.app/timer",
+                url: `${siteUrl}/timer`,
               },
               {
                 "@type": "HowToStep",
                 position: 3,
                 name: "Review SM-2 flashcards and measure weekly consistency",
                 text: "Convert toggle notes or weak answer-sheet topics into spaced-repetition flashcards and review your 0–100 weekly consistency grade.",
-                url: "https://focusdesk.app/notes",
+                url: `${siteUrl}/notes`,
               },
             ],
           }),

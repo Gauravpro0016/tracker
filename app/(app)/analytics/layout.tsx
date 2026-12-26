@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Study Analytics & Heatmap",
+  title: "Study Analytics, Charts & Heatmap",
   description:
-    "Track daily focus hours, subject breakdowns, peak productivity windows, 365-day heatmaps, and CSV study exports.",
+    "Analyze daily focus hours, subject breakdowns, peak productivity windows, 365-day study consistency heatmaps, and CSV session exports.",
   alternates: { canonical: "/analytics" },
 };
 

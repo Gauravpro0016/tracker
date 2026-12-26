@@ -1,7 +1,8 @@
 import { MetadataRoute } from "next";
+import { getSiteUrl } from "@/lib/site-url";
 
 export default function robots(): MetadataRoute.Robots {
-  const baseUrl = (process.env.NEXTAUTH_URL || "https://focusdesk.app").replace(/\/+$/, "");
+  const baseUrl = getSiteUrl();
   const privateRoutes = [
     "/api/",
     "/profile",

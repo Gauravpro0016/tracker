@@ -7,6 +7,7 @@ import User from "@/models/User";
 import Subject from "@/models/Subject";
 import mongoose from "mongoose";
 import { calculateStreaks } from "@/lib/streak";
+import { getCachedAsync, setCachedAsync } from "@/lib/server-cache";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +24,17 @@ export async function GET(req: NextRequest) {
     const customFrom = searchParams.get("from");
     const customTo = searchParams.get("to");
     const exportCsv = searchParams.get("export") === "csv";
+
+    const cacheKey =
+      !exportCsv && range !== "custom"
+        ? `analytics:${user._id.toString()}:${range}`
+        : null;
+    if (cacheKey) {
+      const cached = await getCachedAsync<any>(cacheKey);
+      if (cached) {
+        return NextResponse.json(cached, { headers: { "X-Cache": "hit" } });
+      }
+    }
 
     await connectToDatabase();
 
@@ -263,7 +275,7 @@ export async function GET(req: NextRequest) {
     const lifetimeHours = Number((lifetimeSeconds / 3600).toFixed(1));
     const lifetimeSessions = allUserSessions.length;
 
-    return NextResponse.json({
+    const payload = {
       range,
       userTimezone,
       streak: streakInfo,
@@ -283,7 +295,13 @@ export async function GET(req: NextRequest) {
       dailyData,
       subjectData,
       hourlyData,
-    });
+    };
+
+    if (cacheKey) {
+      await setCachedAsync(cacheKey, payload, 30 * 1000);
+    }
+
+    return NextResponse.json(payload, { headers: { "X-Cache": "miss" } });
   } catch (error: any) {
     console.error("GET /api/analytics error:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });

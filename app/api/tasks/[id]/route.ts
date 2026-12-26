@@ -4,6 +4,7 @@ import { getAuthenticatedUser } from "@/lib/auth-user";
 import connectToDatabase from "@/lib/mongodb";
 import Task from "@/models/Task";
 import { isValidObjectId, asPlainString } from "@/lib/security";
+import { invalidateCachePrefixAsync } from "@/lib/server-cache";
 
 export const dynamic = "force-dynamic";
 
@@ -49,6 +50,10 @@ export async function PATCH(
       return NextResponse.json({ error: "Task not found" }, { status: 404 });
     }
 
+    if (typeof updates.completed === "boolean") {
+      await invalidateCachePrefixAsync(`weeklyReport:${user._id.toString()}:`);
+    }
+
     return NextResponse.json(task);
   } catch (error: any) {
     console.error("PATCH /api/tasks/[id] error:", error);
@@ -79,6 +84,10 @@ export async function DELETE(
 
     if (!task) {
       return NextResponse.json({ error: "Task not found" }, { status: 404 });
+    }
+
+    if (task.completed) {
+      await invalidateCachePrefixAsync(`weeklyReport:${user._id.toString()}:`);
     }
 
     return NextResponse.json({ message: "Task deleted" });

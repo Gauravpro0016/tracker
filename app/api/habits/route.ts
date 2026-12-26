@@ -6,6 +6,7 @@ import Habit from "@/models/Habit";
 import HabitLog from "@/models/HabitLog";
 import { habitSchema, habitLogSchema } from "@/lib/validators";
 import { isValidObjectId } from "@/lib/security";
+import { invalidateCachePrefixAsync } from "@/lib/server-cache";
 
 export const dynamic = "force-dynamic";
 
@@ -81,6 +82,8 @@ export async function POST(req: NextRequest) {
         },
         { upsert: true, new: true }
       );
+
+      await invalidateCachePrefixAsync(`weeklyReport:${user._id.toString()}:`);
 
       return NextResponse.json(log);
     } else {

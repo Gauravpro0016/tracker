@@ -4,6 +4,7 @@ import "./globals.css";
 import AppProviders from "@/components/providers/AppProviders";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
+import { getSiteUrl } from "@/lib/site-url";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -11,7 +12,7 @@ const inter = Inter({
   display: "swap",
 });
 
-const SITE_URL = (process.env.NEXTAUTH_URL || "https://focusdesk.app").replace(/\/+$/, "");
+const SITE_URL = getSiteUrl();
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -53,9 +54,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "FocusDesk — Focus Better, Achieve Better | Study OS",
+    title: "FocusDesk — Study Tracker, Pomodoro Timer & AI Coach",
     description:
-      "Track study hours, daily streaks, flashcards, exam plans, and study achievements with AI Study Coach.",
+      "Free aesthetic study tracker with Pomodoro timer, active-recall notes, SM-2 flashcards, PDF grading, and AI Coach. Focus Better, Achieve Better.",
   },
   robots: {
     index: true,

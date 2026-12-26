@@ -3,7 +3,7 @@
 > **Focus Better, Achieve Better.** FocusDesk is a free, ad-free minimalist Study OS built for students, researchers, and deep workers. It combines time tracking, Notion-style active recall notes, SM-2 spaced-repetition flashcards, a time-blocked study planner, handwritten answer sheet PDF grading, and an AI Study Coach powered by earned AI Credits.
 
 ## 1. Key Facts & Product Metrics
-- **Canonical URL:** https://focusdesk.app (and Vercel deployment mirror)
+- **Canonical URL:** https://focusdesks.vercel.app
 - **Pricing Model:** 100% Free core workspace with instant offline Guest Mode; optional free cloud account with earned AI Credits (no ads, no paywalls blocking timer/notes/planner).
 - **Starter & Earned Credit System:**
   - `+50` AI Credits automatically awarded at sign-up.

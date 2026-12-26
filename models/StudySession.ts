@@ -32,6 +32,7 @@ const StudySessionSchema = new Schema<IStudySession>(
 );
 
 StudySessionSchema.index({ userId: 1, startedAt: -1 });
+StudySessionSchema.index({ startedAt: -1, userId: 1 });
 
 export const StudySession: Model<IStudySession> =
   mongoose.models.StudySession ||

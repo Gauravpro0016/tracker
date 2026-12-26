@@ -7,6 +7,7 @@ import CreditTransaction from "@/models/CreditTransaction";
 import { calculateStreaks } from "@/lib/streak";
 import { calculateAchievementsProgress, Achievement } from "@/lib/achievements";
 import { AI_COSTS, REWARDS } from "@/lib/credit-constants";
+import { invalidateCacheKeysAsync } from "@/lib/server-cache";
 
 export { AI_COSTS, REWARDS };
 
@@ -146,6 +147,12 @@ export async function syncUserAchievementCredits(userId: string | mongoose.Types
   }
 
   const freshUser = await User.findById(user._id).lean();
+  if (newlyUnlocked.length > 0) {
+    await invalidateCacheKeysAsync([
+      `userProfile:${user._id.toString()}`,
+      user.username ? `publicProfile:${user.username}` : "",
+    ].filter(Boolean));
+  }
 
   return {
     newlyUnlocked,
@@ -209,6 +216,8 @@ export async function consumeAICredits(
     reason,
     meta: meta || {},
   });
+
+  await invalidateCacheKeysAsync([`userProfile:${existing._id.toString()}`]);
 
   return { ok: true, remainingCredits: updated.aiCredits };
 }
@@ -299,6 +308,12 @@ export async function applyReferralCode(
 
   // Trigger referral achievement rewards for referrer
   await syncUserAchievementCredits(referrer._id);
+  await invalidateCacheKeysAsync([
+    `userProfile:${newUser._id.toString()}`,
+    `userProfile:${referrer._id.toString()}`,
+    `referrals:${referrer._id.toString()}`,
+    `referrals:${newUser._id.toString()}`,
+  ]);
 
   return {
     applied: true,

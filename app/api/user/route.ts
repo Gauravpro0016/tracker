@@ -16,12 +16,33 @@ import Flashcard from "@/models/Flashcard";
 import AIHistory from "@/models/AIHistory";
 import { ensureUserReferralAndCredits, REWARDS } from "@/lib/credits";
 import { asPlainString, stripUnsafeKeys } from "@/lib/security";
+import {
+  getOrSetCache,
+  invalidateCacheKeysAsync,
+  invalidateCachePrefixAsync,
+} from "@/lib/server-cache";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
     const session = await auth();
+    const uid = (session?.user as any)?.id;
+    if (uid) {
+      const cached = await getOrSetCache<any>(`userProfile:${uid}`, 30 * 1000, async () => {
+        const u = await getAuthenticatedUser(session);
+        if (!u) return null;
+        await ensureUserReferralAndCredits(u);
+        const data = u.toObject();
+        delete data.passwordHash;
+        return data;
+      });
+      if (!cached.data) {
+        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      }
+      return NextResponse.json(cached.data, { headers: { "X-Cache": cached.cacheHit } });
+    }
+
     const user = await getAuthenticatedUser(session);
     if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -46,6 +67,7 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    const previousUsername = user.username;
     const rawBody = await req.json().catch(() => ({}));
     const body = stripUnsafeKeys(rawBody || {});
 
@@ -187,6 +209,31 @@ export async function PATCH(req: NextRequest) {
 
     await user.save();
 
+    const uid = user._id.toString();
+    const invalidations: Promise<void>[] = [
+      invalidateCacheKeysAsync(
+        Array.from(
+          new Set([
+            `userProfile:${uid}`,
+            `leaderboard:user:${uid}`,
+            previousUsername ? `publicProfile:${previousUsername}` : "",
+            user.username ? `publicProfile:${user.username}` : "",
+          ].filter(Boolean))
+        )
+      ),
+      invalidateCachePrefixAsync(`analytics:${uid}:`),
+      invalidateCachePrefixAsync(`weeklyReport:${uid}:`),
+    ];
+    if (
+      cleanName !== null ||
+      typeof body.username === "string" ||
+      cleanAvatar !== null ||
+      cleanTz !== null
+    ) {
+      invalidations.push(invalidateCachePrefixAsync("leaderboard:"));
+    }
+    await Promise.all(invalidations);
+
     const userData = user.toObject();
     delete userData.passwordHash;
     return NextResponse.json({
@@ -208,6 +255,7 @@ export async function DELETE() {
     }
 
     const uid = user._id.toString();
+    const uname = user.username;
 
     await Promise.all([
       User.findByIdAndDelete(uid),
@@ -223,6 +271,15 @@ export async function DELETE() {
       StudyNote.deleteMany({ userId: uid }),
       Flashcard.deleteMany({ userId: uid }),
       AIHistory.deleteMany({ userId: uid }),
+      invalidateCacheKeysAsync([
+        `userProfile:${uid}`,
+        `referrals:${uid}`,
+        `leaderboard:user:${uid}`,
+        uname ? `publicProfile:${uname}` : "",
+      ].filter(Boolean)),
+      invalidateCachePrefixAsync(`analytics:${uid}:`),
+      invalidateCachePrefixAsync(`weeklyReport:${uid}:`),
+      invalidateCachePrefixAsync("leaderboard:"),
     ]);
 
     return NextResponse.json({ message: "Account deleted successfully" });

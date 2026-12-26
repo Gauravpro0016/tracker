@@ -5,6 +5,7 @@ import connectToDatabase from "@/lib/mongodb";
 import Subject from "@/models/Subject";
 import { subjectSchema } from "@/lib/validators";
 import { isValidObjectId } from "@/lib/security";
+import { invalidateCacheKeysAsync, invalidateCachePrefixAsync } from "@/lib/server-cache";
 
 export const dynamic = "force-dynamic";
 
@@ -29,10 +30,6 @@ export async function PATCH(
       return NextResponse.json({ error: "Validation error" }, { status: 400 });
     }
 
-    if (!isValidObjectId(params.id)) {
-      return NextResponse.json({ error: "Invalid subject ID" }, { status: 400 });
-    }
-
     await connectToDatabase();
     const subject = await Subject.findOneAndUpdate(
       { _id: params.id, userId: user._id.toString() },
@@ -43,6 +40,13 @@ export async function PATCH(
     if (!subject) {
       return NextResponse.json({ error: "Subject not found" }, { status: 404 });
     }
+
+    const uid = user._id.toString();
+    await Promise.all([
+      invalidateCachePrefixAsync(`analytics:${uid}:`),
+      invalidateCachePrefixAsync(`weeklyReport:${uid}:`),
+      user.username ? invalidateCacheKeysAsync([`publicProfile:${user.username}`]) : Promise.resolve(),
+    ]);
 
     return NextResponse.json(subject);
   } catch (error: any) {
@@ -75,6 +79,13 @@ export async function DELETE(
     if (!subject) {
       return NextResponse.json({ error: "Subject not found" }, { status: 404 });
     }
+
+    const uid = user._id.toString();
+    await Promise.all([
+      invalidateCachePrefixAsync(`analytics:${uid}:`),
+      invalidateCachePrefixAsync(`weeklyReport:${uid}:`),
+      user.username ? invalidateCacheKeysAsync([`publicProfile:${user.username}`]) : Promise.resolve(),
+    ]);
 
     return NextResponse.json({ message: "Subject deleted" });
   } catch (error: any) {

@@ -5,6 +5,7 @@ import {
   parseMusicUrl,
   ParsedMusic,
 } from "@/lib/music-parser";
+import { getOrSetCache } from "@/lib/server-cache";
 
 export const dynamic = "force-dynamic";
 
@@ -64,55 +65,70 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ tracks: [], playlists: [] });
     }
 
-    // Direct Spotify or YouTube link pasted into search/link input
-    const resolvedLink = await resolveMusicLinkMetadata(q);
-    if (resolvedLink) {
-      return NextResponse.json({
-        resolvedLink,
-        tracks: resolvedLink.mediaType === "playlist" ? [] : [resolvedLink],
-        playlists: resolvedLink.mediaType === "playlist" ? [resolvedLink] : [],
-      });
-    }
-
     const qLower = q.toLowerCase();
 
-    // Filter curated Spotify & YouTube playlists/streams
-    const playlists = [...SPOTIFY_PRESETS, ...YOUTUBE_PRESETS]
-      .filter(
-        (p) =>
-          p.title.toLowerCase().includes(qLower) ||
-          p.subtitle.toLowerCase().includes(qLower) ||
-          p.badge.toLowerCase().includes(qLower) ||
-          p.type.toLowerCase().includes(qLower)
-      )
-      .map(presetToTrack);
-
-    // Search public iTunes music catalog for instant HTML5 audio playback
-    let tracks: ParsedMusic[] = [];
-    try {
-      const itRes = await fetch(
-        `https://itunes.apple.com/search?term=${encodeURIComponent(q)}&media=music&limit=12`
+    // Direct Spotify or YouTube link pasted into search/link input (cached 30m)
+    const parsedDirect = parseMusicUrl(q);
+    if (parsedDirect) {
+      const { data: resolvedPayload, cacheHit } = await getOrSetCache(
+        `musicLink:${parsedDirect.type}:${parsedDirect.id}`,
+        30 * 60 * 1000,
+        async () => {
+          const resolvedLink = (await resolveMusicLinkMetadata(q)) || parsedDirect;
+          return {
+            resolvedLink,
+            tracks: resolvedLink.mediaType === "playlist" ? [] : [resolvedLink],
+            playlists: resolvedLink.mediaType === "playlist" ? [resolvedLink] : [],
+          };
+        }
       );
-      if (itRes.ok) {
-        const itJson = await itRes.json();
-        tracks = (itJson.results || [])
-          .filter((r: any) => r.trackId && r.previewUrl)
-          .map((r: any) => ({
-            type: "audio" as const,
-            id: String(r.trackId),
-            mediaType: "track" as const,
-            title: r.trackName || "Unknown Track",
-            subtitle: `${r.artistName || "Artist"} • Preview`,
-            thumbnail: (r.artworkUrl100 || "").replace("100x100bb", "300x300bb"),
-            embedUrl: r.previewUrl,
-            originalUrl: r.trackViewUrl || r.previewUrl,
-          }));
-      }
-    } catch (err) {
-      console.warn("Music catalog search error:", err);
+      return NextResponse.json(resolvedPayload, { headers: { "X-Cache": cacheHit } });
     }
 
-    return NextResponse.json({ tracks, playlists });
+    // Cached search catalog query (15m)
+    const { data: searchPayload, cacheHit } = await getOrSetCache(
+      `musicSearch:${qLower.slice(0, 80)}`,
+      15 * 60 * 1000,
+      async () => {
+        const playlists = [...SPOTIFY_PRESETS, ...YOUTUBE_PRESETS]
+          .filter(
+            (p) =>
+              p.title.toLowerCase().includes(qLower) ||
+              p.subtitle.toLowerCase().includes(qLower) ||
+              p.badge.toLowerCase().includes(qLower) ||
+              p.type.toLowerCase().includes(qLower)
+          )
+          .map(presetToTrack);
+
+        let tracks: ParsedMusic[] = [];
+        try {
+          const itRes = await fetch(
+            `https://itunes.apple.com/search?term=${encodeURIComponent(q)}&media=music&limit=12`
+          );
+          if (itRes.ok) {
+            const itJson = await itRes.json();
+            tracks = (itJson.results || [])
+              .filter((r: any) => r.trackId && r.previewUrl)
+              .map((r: any) => ({
+                type: "audio" as const,
+                id: String(r.trackId),
+                mediaType: "track" as const,
+                title: r.trackName || "Unknown Track",
+                subtitle: `${r.artistName || "Artist"} • Preview`,
+                thumbnail: (r.artworkUrl100 || "").replace("100x100bb", "300x300bb"),
+                embedUrl: r.previewUrl,
+                originalUrl: r.trackViewUrl || r.previewUrl,
+              }));
+          }
+        } catch (err) {
+          console.warn("Music catalog search error:", err);
+        }
+
+        return { tracks, playlists };
+      }
+    );
+
+    return NextResponse.json(searchPayload, { headers: { "X-Cache": cacheHit } });
   } catch (error) {
     console.error("GET /api/music/search error:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });

@@ -1,7 +1,8 @@
 import { MetadataRoute } from "next";
+import { getSiteUrl } from "@/lib/site-url";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl = (process.env.NEXTAUTH_URL || "https://focusdesks.vercel.app").replace(/\/+$/, "");
+  const baseUrl = getSiteUrl();
   const now = new Date();
 
   const entries: Array<{
@@ -28,7 +29,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   ];
 
   return entries.map((item) => ({
-    url: `${baseUrl}${item.path}`,
+    url: item.path === "" ? `${baseUrl}/` : `${baseUrl}${item.path}`,
     lastModified: now,
     changeFrequency: item.changeFrequency,
     priority: item.priority,

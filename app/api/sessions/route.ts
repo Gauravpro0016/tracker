@@ -7,7 +7,7 @@ import Subject from "@/models/Subject";
 import { createSessionSchema } from "@/lib/validators";
 import { syncUserAchievementCredits } from "@/lib/credits";
 import { enforceRateLimit, rateLimitResponse } from "@/lib/rate-limit";
-import { invalidateCachePrefix } from "@/lib/server-cache";
+import { invalidateCachePrefixAsync, invalidateCacheKeysAsync } from "@/lib/server-cache";
 import { isValidObjectId } from "@/lib/security";
 
 export const dynamic = "force-dynamic";
@@ -115,7 +115,17 @@ export async function POST(req: NextRequest) {
     }
 
     const sessionObj = populated ? populated.toObject() : newSession.toObject();
-    invalidateCachePrefix("leaderboard:");
+    const uid = user._id.toString();
+    await Promise.all([
+      invalidateCachePrefixAsync("leaderboard:"),
+      invalidateCachePrefixAsync(`analytics:${uid}:`),
+      invalidateCachePrefixAsync(`weeklyReport:${uid}:`),
+      invalidateCacheKeysAsync([
+        `userProfile:${uid}`,
+        `leaderboard:user:${uid}`,
+        user.username ? `publicProfile:${user.username}` : "",
+      ].filter(Boolean)),
+    ]);
     return NextResponse.json(
       {
         ...sessionObj,

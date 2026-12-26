@@ -4,6 +4,7 @@ import { getAuthenticatedUser } from "@/lib/auth-user";
 import connectToDatabase from "@/lib/mongodb";
 import Task from "@/models/Task";
 import { taskSchema } from "@/lib/validators";
+import { invalidateCachePrefixAsync } from "@/lib/server-cache";
 
 export const dynamic = "force-dynamic";
 
@@ -52,6 +53,10 @@ export async function POST(req: NextRequest) {
       subjectId: parsed.data.subjectId || null,
       dueDate: parsed.data.dueDate ? new Date(parsed.data.dueDate) : null,
     });
+
+    if (task.completed) {
+      await invalidateCachePrefixAsync(`weeklyReport:${user._id.toString()}:`);
+    }
 
     return NextResponse.json(task, { status: 201 });
   } catch (error: any) {

@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "Dashboard — Daily Focus Overview",
   description:
-    "Your daily focus summary, streak tracker, recent sessions, tasks, and upcoming exam countdowns.",
+    "View your daily study overview, active streak tracker, recent focus sessions, priority study tasks, AI credits, and upcoming exam countdowns.",
   alternates: { canonical: "/dashboard" },
 };
 

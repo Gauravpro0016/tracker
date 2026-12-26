@@ -10,6 +10,7 @@ import HabitLog from "@/models/HabitLog";
 import { calculateStreaks } from "@/lib/streak";
 import { isSmtpConfigured, sendWeeklyReportEmail } from "@/lib/mailer";
 import { enforceRateLimit, rateLimitResponse } from "@/lib/rate-limit";
+import { getOrSetCache } from "@/lib/server-cache";
 
 export const dynamic = "force-dynamic";
 
@@ -288,11 +289,17 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const weekOffset = Math.max(0, Math.min(52, parseInt(searchParams.get("weekOffset") || "0", 10) || 0));
 
-    await connectToDatabase();
-    void Subject;
+    const { data: report, cacheHit } = await getOrSetCache(
+      `weeklyReport:${user._id.toString()}:${weekOffset}`,
+      60 * 1000,
+      async () => {
+        await connectToDatabase();
+        void Subject;
+        return generateWeeklyReportData(user, weekOffset);
+      }
+    );
 
-    const report = await generateWeeklyReportData(user, weekOffset);
-    return NextResponse.json(report);
+    return NextResponse.json(report, { headers: { "X-Cache": cacheHit } });
   } catch (error: any) {
     console.error("GET /api/reports/weekly error:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
