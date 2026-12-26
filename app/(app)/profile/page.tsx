@@ -12,6 +12,7 @@ import {
   Lock,
   Flame,
   Award,
+  Medal,
   Clock,
   Trash2,
   CheckCircle2,
@@ -38,7 +39,7 @@ import ShareProfileModal from "@/components/profile/ShareProfileModal";
 import ReferralPanel from "@/components/referrals/ReferralPanel";
 
 function ProfileContent() {
-  const { data: session, update: updateSession } = useSession();
+  const { data: session, status: authStatus, update: updateSession } = useSession();
   const queryClient = useQueryClient();
   const searchParams = useSearchParams();
 
@@ -115,7 +116,9 @@ function ProfileContent() {
 
   // Query User Profile
   const { data: user, isLoading } = useQuery({
-    queryKey: ["userProfile"],
+    queryKey: ["userProfile", session?.user?.email],
+    staleTime: 0,
+    refetchOnMount: "always",
     queryFn: async () => {
       if (!session?.user) return null;
       const res = await fetch("/api/user");
@@ -134,7 +137,9 @@ function ProfileContent() {
   // Sync AI credits & newly unlocked achievement rewards
   const { data: creditsData } = useQuery({
     queryKey: ["credits", session?.user?.email],
-    enabled: !!session?.user,
+    enabled: authStatus === "authenticated",
+    staleTime: 0,
+    refetchOnMount: "always",
     queryFn: async () => {
       const res = await fetch("/api/credits");
       if (!res.ok) return null;
@@ -144,7 +149,10 @@ function ProfileContent() {
 
   // Query User Stats
   const { data: analytics } = useQuery({
-    queryKey: ["analytics", "year", session?.user?.email || "guest"],
+    queryKey: ["analytics", "year", session?.user?.email || (authStatus === "loading" ? "loading" : "guest")],
+    enabled: authStatus !== "loading",
+    staleTime: 0,
+    refetchOnMount: "always",
     queryFn: async () => {
       if (!session?.user) {
         const local = getStorageItem<any[]>("focusdesk-guest-sessions", []);
@@ -360,10 +368,10 @@ function ProfileContent() {
     changePasswordMutation.mutate();
   };
 
-  const totalHours = analytics?.stats?.totalHours || 0;
+  const totalHours = analytics?.stats?.lifetimeHours ?? analytics?.stats?.totalHours ?? 0;
   const currentStreak = analytics?.streak?.currentStreak || 0;
   const longestStreak = analytics?.streak?.longestStreak || currentStreak;
-  const totalSessions = analytics?.stats?.totalSessions || 0;
+  const totalSessions = analytics?.stats?.lifetimeSessions ?? analytics?.stats?.totalSessions ?? 0;
   const referralCount = user?.referralCount || 0;
   const aiCredits = creditsData?.aiCredits ?? user?.aiCredits ?? 50;
 
@@ -653,7 +661,7 @@ function ProfileContent() {
               : "text-neutral-400 hover:text-white"
           }`}
         >
-          <Award className="w-3.5 h-3.5" />
+          <Medal className="w-3.5 h-3.5" />
           <span>Achievements ({totalUnlocked}/{totalAvailable})</span>
         </button>
         <button

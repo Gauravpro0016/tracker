@@ -36,6 +36,10 @@ if (!global.mongoose) {
 }
 
 export async function connectToDatabase(): Promise<typeof mongoose> {
+  // Always ensure global sanitizeFilter stays false (even across hot-reloads on an active connection),
+  // because sanitizeFilter wraps internal $gte/$lte/$in/$ne/$or query operators in $eq.
+  mongoose.set("sanitizeFilter", false);
+
   // If already connected and ready, return existing connection
   if (cached.conn && mongoose.connection.readyState === 1) {
     return cached.conn;
@@ -53,10 +57,16 @@ export async function connectToDatabase(): Promise<typeof mongoose> {
       autoIndex: process.env.NODE_ENV !== "production",
     };
 
-    mongoose.set("sanitizeFilter", true);
+    // Disable global sanitizeFilter because it wraps internal $gte/$lte/$in/$ne/$or
+    // query operators in $eq and breaks Mongoose 8 queries across the app.
+    // All external inputs are explicitly validated via Zod, isValidObjectId, and stripUnsafeKeys.
+    mongoose.set("sanitizeFilter", false);
     cached.promise = mongoose.connect(MONGODB_URI, opts).then((mongooseInstance) => {
       return mongooseInstance;
     });
+  } else {
+    // Ensure hot-reload resets any previously set global sanitizeFilter flag
+    mongoose.set("sanitizeFilter", false);
   }
 
   try {

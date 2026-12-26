@@ -1,4 +1,5 @@
 import {
+  isRedisConfigured,
   redisGetJson,
   redisSetJson,
   redisDeleteKeys,
@@ -73,16 +74,12 @@ export function invalidateCachePrefix(prefix: string): void {
 }
 
 export async function getCachedAsync<T>(key: string): Promise<T | null> {
-  const l1 = getCachedValue<T>(key);
-  if (l1 !== null) return l1;
-
-  const l2 = await redisGetJson<T>(namespaced(key));
-  if (l2 !== null) {
-    // Keep L1 brief (max 10s) so multi-instance Redis invalidations stay fresh
-    setCachedValue(key, l2, 10 * 1000);
-    return l2;
+  // When Redis is configured across serverless instances, skip per-instance L1 so
+  // invalidations performed on another instance take effect immediately everywhere.
+  if (isRedisConfigured()) {
+    return await redisGetJson<T>(namespaced(key));
   }
-  return null;
+  return getCachedValue<T>(key);
 }
 
 export async function setCachedAsync<T>(
@@ -90,41 +87,55 @@ export async function setCachedAsync<T>(
   value: T,
   ttlMs: number
 ): Promise<void> {
+  if (value === null || value === undefined) return;
+  if (isRedisConfigured()) {
+    await redisSetJson(namespaced(key), value, ttlMs);
+    return;
+  }
   setCachedValue(key, value, Math.min(ttlMs, 15 * 1000));
-  await redisSetJson(namespaced(key), value, ttlMs);
 }
 
 /**
- * Two-tier cache (L1 Memory + L2 Redis) with thundering-herd request deduplication.
+ * Cache-aside with thundering-herd deduplication:
+ * Uses shared Redis when configured (so serverless invalidations are globally consistent),
+ * and falls back to bounded L1 memory when Redis is not configured locally.
  */
 export async function getOrSetCache<T>(
   key: string,
   ttlMs: number,
   fetcher: () => Promise<T>
 ): Promise<{ data: T; cacheHit: "l1" | "redis" | "miss" }> {
-  const l1 = getCachedValue<T>(key);
-  if (l1 !== null) {
-    return { data: l1, cacheHit: "l1" };
+  const useRedis = isRedisConfigured();
+
+  if (!useRedis) {
+    const l1 = getCachedValue<T>(key);
+    if (l1 !== null) {
+      return { data: l1, cacheHit: "l1" };
+    }
   }
 
   const inflight = getInflightMap();
   const existingPromise = inflight.get(key);
   if (existingPromise) {
     const data = (await existingPromise) as T;
-    return { data, cacheHit: "l1" };
+    return { data, cacheHit: useRedis ? "redis" : "l1" };
   }
 
   const work = (async () => {
-    const l2 = await redisGetJson<T>(namespaced(key));
-    if (l2 !== null) {
-      setCachedValue(key, l2, Math.min(ttlMs, 10 * 1000));
-      return { data: l2, hit: "redis" as const };
+    if (useRedis) {
+      const l2 = await redisGetJson<T>(namespaced(key));
+      if (l2 !== null) {
+        return { data: l2, hit: "redis" as const };
+      }
     }
 
     const fresh = await fetcher();
     if (fresh !== null && fresh !== undefined) {
-      setCachedValue(key, fresh, Math.min(ttlMs, 15 * 1000));
-      await redisSetJson(namespaced(key), fresh, ttlMs);
+      if (useRedis) {
+        await redisSetJson(namespaced(key), fresh, ttlMs);
+      } else {
+        setCachedValue(key, fresh, Math.min(ttlMs, 15 * 1000));
+      }
     }
     return { data: fresh, hit: "miss" as const };
   })();

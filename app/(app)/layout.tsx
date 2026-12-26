@@ -150,6 +150,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
               duration: 5000,
             });
             queryClient.invalidateQueries({ queryKey: ["credits"] });
+            queryClient.invalidateQueries({ queryKey: ["userProfile"] });
           }
         })
         .catch(() => {});

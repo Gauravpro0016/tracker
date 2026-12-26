@@ -7,7 +7,16 @@ import StudySession from "@/models/StudySession";
 import Subject from "@/models/Subject";
 import Task from "@/models/Task";
 import HabitLog from "@/models/HabitLog";
-import { calculateStreaks, resolveSafeTimezone } from "@/lib/streak";
+import {
+  calculateStreaks,
+  resolveSafeTimezone,
+  formatDateKeyInTimezone,
+  addDaysToDateKey,
+  getDayOfWeekForDateKey,
+  getStartOfDayInTimezone,
+  getEndOfDayInTimezone,
+  getHourInTimezone,
+} from "@/lib/streak";
 import { isSmtpConfigured, sendWeeklyReportEmail } from "@/lib/mailer";
 import { enforceRateLimit, rateLimitResponse } from "@/lib/rate-limit";
 import { getOrSetCache } from "@/lib/server-cache";
@@ -24,33 +33,25 @@ function computeGrade(score: number): string {
   return "D";
 }
 
-function getMondayOfWeek(referenceDate: Date, weekOffset: number): Date {
-  const d = new Date(referenceDate);
-  d.setHours(0, 0, 0, 0);
-  const day = d.getDay(); // 0 = Sun, 1 = Mon ... 6 = Sat
-  const diffToMon = day === 0 ? -6 : 1 - day;
-  d.setDate(d.getDate() + diffToMon - weekOffset * 7);
-  return d;
-}
-
 async function generateWeeklyReportData(user: any, weekOffset: number) {
   const userObjectId = user._id as mongoose.Types.ObjectId;
   const userTimezone = resolveSafeTimezone(user.timezone || "UTC");
   const dailyMinMinutes = user.settings?.dailyMinimumMinutes || 15;
   const dailyGoalMinutes = user.dailyGoalMinutes || 120;
 
-  const now = new Date();
-  const weekStart = getMondayOfWeek(now, weekOffset);
-  const weekEnd = new Date(weekStart);
-  weekEnd.setDate(weekStart.getDate() + 6);
-  weekEnd.setHours(23, 59, 59, 999);
+  // Compute exact Monday-Sunday boundaries in the user's timezone
+  const todayKey = formatDateKeyInTimezone(new Date(), userTimezone);
+  const todayDow = getDayOfWeekForDateKey(todayKey); // 0=Sun, 1=Mon...6=Sat
+  const diffToMon = todayDow === 0 ? -6 : 1 - todayDow;
+  const weekStartStr = addDaysToDateKey(todayKey, diffToMon - weekOffset * 7);
+  const weekEndStr = addDaysToDateKey(weekStartStr, 6);
 
-  const prevWeekStart = new Date(weekStart);
-  prevWeekStart.setDate(weekStart.getDate() - 7);
+  const weekStart = getStartOfDayInTimezone(weekStartStr, userTimezone);
+  const weekEnd = getEndOfDayInTimezone(weekEndStr, userTimezone);
+
+  const prevWeekStartStr = addDaysToDateKey(weekStartStr, -7);
+  const prevWeekStart = getStartOfDayInTimezone(prevWeekStartStr, userTimezone);
   const prevWeekEnd = new Date(weekStart.getTime() - 1);
-
-  const weekStartStr = weekStart.toLocaleDateString("en-CA", { timeZone: userTimezone });
-  const weekEndStr = weekEnd.toLocaleDateString("en-CA", { timeZone: userTimezone });
 
   const [allUserSessions, weekSessions, prevWeekSessions, completedTasksCount, habitCheckinsCount] =
     await Promise.all([
@@ -90,9 +91,7 @@ async function generateWeeklyReportData(user: any, weekOffset: number) {
   const dailyMap = new Map<string, { seconds: number; sessions: number }>();
 
   for (let i = 0; i < 7; i++) {
-    const d = new Date(weekStart);
-    d.setDate(weekStart.getDate() + i);
-    const key = d.toLocaleDateString("en-CA", { timeZone: userTimezone });
+    const key = addDaysToDateKey(weekStartStr, i);
     dailyMap.set(key, { seconds: 0, sessions: 0 });
   }
 
@@ -108,23 +107,15 @@ async function generateWeeklyReportData(user: any, weekOffset: number) {
     if (secs > longestSessionSeconds) longestSessionSeconds = secs;
 
     const dt = new Date(s.startedAt);
-    const dateKey = dt.toLocaleDateString("en-CA", { timeZone: userTimezone });
+    const dateKey = formatDateKeyInTimezone(dt, userTimezone);
     const entry = dailyMap.get(dateKey);
     if (entry) {
       entry.seconds += secs;
       entry.sessions += 1;
     }
 
-    // Hour bucket
-    const hourStr = dt.toLocaleString("en-US", {
-      hour: "numeric",
-      hour12: false,
-      timeZone: userTimezone,
-    });
-    const hourNum = parseInt(hourStr, 10) % 24;
-    if (!Number.isNaN(hourNum)) {
-      hourBuckets[hourNum] += secs;
-    }
+    const hourNum = getHourInTimezone(dt, userTimezone);
+    hourBuckets[hourNum] += secs;
 
     // Subject aggregation
     const subName = s.subjectId?.name || "General Study";
@@ -150,9 +141,7 @@ async function generateWeeklyReportData(user: any, weekOffset: number) {
   let bestDay = { day: "None", date: "", hours: 0 };
 
   for (let i = 0; i < 7; i++) {
-    const d = new Date(weekStart);
-    d.setDate(weekStart.getDate() + i);
-    const dateStr = d.toLocaleDateString("en-CA", { timeZone: userTimezone });
+    const dateStr = addDaysToDateKey(weekStartStr, i);
     const stats = dailyMap.get(dateStr) || { seconds: 0, sessions: 0 };
     const minutes = Math.round(stats.seconds / 60);
     const hours = Number((stats.seconds / 3600).toFixed(2));
@@ -228,10 +217,12 @@ async function generateWeeklyReportData(user: any, weekOffset: number) {
   const weekLabel = `${weekStart.toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
+    timeZone: userTimezone,
   })} – ${weekEnd.toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
     year: "numeric",
+    timeZone: userTimezone,
   })}`;
 
   const topSubjectName = subjectBreakdown[0]?.name || "General Study";
@@ -300,7 +291,21 @@ export async function GET(req: NextRequest) {
       }
     );
 
-    return NextResponse.json(report, { headers: { "X-Cache": cacheHit } });
+    const safeReport =
+      report && Array.isArray(report.dailyBreakdown) && typeof report.totalHours === "number"
+        ? report
+        : await (async () => {
+            await connectToDatabase();
+            void Subject;
+            return generateWeeklyReportData(user, weekOffset);
+          })();
+
+    return NextResponse.json(safeReport, {
+      headers: {
+        "X-Cache": safeReport === report ? cacheHit : "miss",
+        "Cache-Control": "private, no-store",
+      },
+    });
   } catch (error: any) {
     console.error("GET /api/reports/weekly error:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });

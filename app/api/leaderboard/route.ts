@@ -45,7 +45,7 @@ export async function GET(req: NextRequest) {
 
         if (range === "today") {
           const todayStart = new Date();
-          todayStart.setHours(0, 0, 0, 0);
+          todayStart.setUTCHours(0, 0, 0, 0);
           matchFilter.startedAt = { $gte: todayStart };
         } else if (range === "week") {
           const weekStart = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
@@ -72,17 +72,17 @@ export async function GET(req: NextRequest) {
 
         const userIds = userStats.map((s) => s._id).filter(Boolean);
 
-        // Fetch user profiles and last-60-day sessions in parallel
-        const sixtyDaysAgo = new Date(now.getTime() - 60 * 24 * 60 * 60 * 1000);
+        // Fetch user profiles and last-365-day sessions in parallel so streaks >60d stay accurate
+        const yearAgo = new Date(now.getTime() - 365 * 24 * 60 * 60 * 1000);
         const [users, recentSessions] = await Promise.all([
           User.find(
             { _id: { $in: userIds } },
-            { name: 1, username: 1, avatar: 1, timezone: 1, createdAt: 1 }
+            { name: 1, username: 1, avatar: 1, timezone: 1, settings: 1, createdAt: 1 }
           ).lean(),
           StudySession.find(
             {
               userId: { $in: userIds },
-              startedAt: { $gte: sixtyDaysAgo },
+              startedAt: { $gte: yearAgo },
             },
             { userId: 1, startedAt: 1, durationSeconds: 1 }
           ).lean(),
@@ -99,7 +99,11 @@ export async function GET(req: NextRequest) {
         let rows = userStats.map((stat, index) => {
           const userDoc: any = userMap.get(stat._id.toString());
           const userSessions = sessionsByUser.get(stat._id.toString()) || [];
-          const streakInfo = calculateStreaks(userSessions, userDoc?.timezone || "UTC");
+          const streakInfo = calculateStreaks(
+            userSessions,
+            userDoc?.timezone || "UTC",
+            userDoc?.settings?.dailyMinimumMinutes || 15
+          );
           const totalHours = Number((stat.totalSeconds / 3600).toFixed(1));
           const tierInfo = getTierInfo(totalHours);
 
@@ -171,36 +175,78 @@ export async function GET(req: NextRequest) {
       }
     );
 
+    const safeLeaderboard = Array.isArray(leaderboard) ? leaderboard : [];
+
     // Current user's ranking position
     let currentUserRank: any = null;
 
     if (user) {
       const currentUserIdStr = user._id.toString();
-      const userIndex = leaderboard.findIndex((item) => item.userId === currentUserIdStr);
+      const userIndex = safeLeaderboard.findIndex((item) => item.userId === currentUserIdStr);
 
       if (userIndex !== -1) {
         currentUserRank = {
-          ...leaderboard[userIndex],
+          ...safeLeaderboard[userIndex],
           isCurrentUser: true,
           hoursToNextRank:
             userIndex > 0
-              ? Number((leaderboard[userIndex - 1].totalHours - leaderboard[userIndex].totalHours + 0.1).toFixed(1))
+              ? Number(
+                  Math.max(
+                    0.1,
+                    safeLeaderboard[userIndex - 1].totalHours -
+                      safeLeaderboard[userIndex].totalHours
+                  ).toFixed(1)
+                )
               : 0,
         };
       } else {
         const { data: fallbackRank } = await getOrSetCache(
-          `leaderboard:user:${currentUserIdStr}`,
+          `leaderboard:user:${currentUserIdStr}:${range}`,
           30 * 1000,
           async () => {
             await connectToDatabase();
-            const userAllSessions = await StudySession.find(
-              { userId: user._id as mongoose.Types.ObjectId },
-              { startedAt: 1, durationSeconds: 1 }
-            ).lean();
+            const now = new Date();
+            const userRangeFilter: any = { userId: user._id as mongoose.Types.ObjectId };
+            if (range === "today") {
+              const todayStart = new Date();
+              todayStart.setUTCHours(0, 0, 0, 0);
+              userRangeFilter.startedAt = { $gte: todayStart };
+            } else if (range === "week") {
+              userRangeFilter.startedAt = { $gte: new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000) };
+            } else if (range === "month") {
+              userRangeFilter.startedAt = { $gte: new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000) };
+            }
 
-            const userStreak = calculateStreaks(userAllSessions, user.timezone || "UTC");
-            const userTier = getTierInfo(0);
+            const [userAllSessions, rangeAgg] = await Promise.all([
+              StudySession.find(
+                { userId: user._id as mongoose.Types.ObjectId },
+                { startedAt: 1, durationSeconds: 1 }
+              ).lean(),
+              StudySession.aggregate([
+                { $match: userRangeFilter },
+                {
+                  $group: {
+                    _id: null,
+                    totalSeconds: { $sum: "$durationSeconds" },
+                    sessionsCount: { $sum: 1 },
+                  },
+                },
+              ]),
+            ]);
+
+            const totalSeconds = rangeAgg[0]?.totalSeconds || 0;
+            const totalHours = Number((totalSeconds / 3600).toFixed(1));
+            const sessionsCount = rangeAgg[0]?.sessionsCount || 0;
+            const userStreak = calculateStreaks(
+              userAllSessions,
+              user.timezone || "UTC",
+              user.settings?.dailyMinimumMinutes || 15
+            );
+            const userTier = getTierInfo(totalHours);
             return {
+              totalHours,
+              totalSeconds,
+              sessionsCount,
               streak: userStreak.currentStreak,
               tier: userTier.tier,
               tierBadge: userTier.badge,
@@ -209,19 +255,29 @@ export async function GET(req: NextRequest) {
         );
 
         currentUserRank = {
-          rank: leaderboard.length + 1,
+          rank: safeLeaderboard.length + 1,
           userId: currentUserIdStr,
           name: user.name,
           username: user.username,
           avatar: user.avatar || "",
-          totalHours: 0,
-          totalSeconds: 0,
-          sessionsCount: 0,
+          totalHours: fallbackRank.totalHours || 0,
+          totalSeconds: fallbackRank.totalSeconds || 0,
+          sessionsCount: fallbackRank.sessionsCount || 0,
           streak: fallbackRank.streak,
           tier: fallbackRank.tier,
           tierBadge: fallbackRank.tierBadge,
           isCurrentUser: true,
-          hoursToNextRank: leaderboard.length > 0 ? Number((leaderboard[leaderboard.length - 1].totalHours + 0.1).toFixed(1)) : 0.5,
+          hoursToNextRank:
+            safeLeaderboard.length > 0
+              ? Number(
+                  Math.max(
+                    0.1,
+                    safeLeaderboard[safeLeaderboard.length - 1].totalHours -
+                      (fallbackRank.totalHours || 0) +
+                      0.1
+                  ).toFixed(1)
+                )
+              : 0.5,
         };
       }
     }
@@ -229,13 +285,14 @@ export async function GET(req: NextRequest) {
     return NextResponse.json(
       {
         range,
-        leaderboard,
+        leaderboard: safeLeaderboard,
         currentUserRank,
-        totalScholars: leaderboard.length,
+        totalScholars: safeLeaderboard.length,
       },
       {
         headers: {
           "X-Cache": cacheHit,
+          "Cache-Control": "private, no-store",
         },
       }
     );

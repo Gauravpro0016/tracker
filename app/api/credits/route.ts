@@ -25,16 +25,19 @@ export async function GET() {
       .limit(25)
       .lean();
 
-    return NextResponse.json({
-      aiCredits: syncResult.aiCredits,
-      totalCreditsEarned: syncResult.totalCreditsEarned,
-      newlyUnlocked: syncResult.newlyUnlocked,
-      earnedAchievementCredits: syncResult.achievementProgress.earnedAchievementCredits,
-      totalPotentialCredits: syncResult.achievementProgress.totalPotentialCredits,
-      costs: AI_COSTS,
-      rewards: REWARDS,
-      transactions,
-    });
+    return NextResponse.json(
+      {
+        aiCredits: syncResult.aiCredits,
+        totalCreditsEarned: syncResult.totalCreditsEarned,
+        newlyUnlocked: syncResult.newlyUnlocked,
+        earnedAchievementCredits: syncResult.achievementProgress.earnedAchievementCredits,
+        totalPotentialCredits: syncResult.achievementProgress.totalPotentialCredits,
+        costs: AI_COSTS,
+        rewards: REWARDS,
+        transactions,
+      },
+      { headers: { "Cache-Control": "private, no-store" } }
+    );
   } catch (error: any) {
     console.error("GET /api/credits error:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });

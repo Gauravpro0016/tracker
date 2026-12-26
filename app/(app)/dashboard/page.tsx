@@ -60,10 +60,26 @@ export default function DashboardPage() {
     else setGreeting("Good evening");
   }, []);
 
+  const userKey = session?.user?.email || (authStatus === "loading" ? "loading" : "guest");
+
+  // Fetch User Profile (for personalized weekly target)
+  const { data: userProfile } = useQuery({
+    queryKey: ["userProfile", session?.user?.email],
+    enabled: authStatus === "authenticated",
+    staleTime: 60 * 1000,
+    queryFn: async () => {
+      const res = await fetch("/api/user");
+      if (!res.ok) return null;
+      return res.json();
+    },
+  });
+
   // Fetch Analytics & Streaks
   const { data: analytics } = useQuery({
-    queryKey: ["analytics", "week", session?.user?.email || (authStatus === "loading" ? "loading" : "guest")],
+    queryKey: ["analytics", "week", userKey],
     enabled: authStatus !== "loading",
+    staleTime: 0,
+    refetchOnMount: "always",
     queryFn: async () => {
       if (!session?.user) {
         // Fallback for guest mode from localStorage using real streak calculator
@@ -107,7 +123,10 @@ export default function DashboardPage() {
 
   // Fetch Recent Sessions
   const { data: recentSessions = [] } = useQuery({
-    queryKey: ["sessions", "recent"],
+    queryKey: ["sessions", "recent", userKey],
+    enabled: authStatus !== "loading",
+    staleTime: 0,
+    refetchOnMount: "always",
     queryFn: async () => {
       if (!session?.user) {
         return getStorageItem<any[]>("focusdesk-guest-sessions", []).slice(0, 5);
@@ -120,7 +139,10 @@ export default function DashboardPage() {
 
   // Fetch Tasks
   const { data: tasks = [] } = useQuery({
-    queryKey: ["tasks"],
+    queryKey: ["tasks", userKey],
+    enabled: authStatus !== "loading",
+    staleTime: 0,
+    refetchOnMount: "always",
     queryFn: async () => {
       if (!session?.user) {
         return getStorageItem<any[]>("focusdesk-guest-tasks", []).slice(0, 5);
@@ -133,7 +155,10 @@ export default function DashboardPage() {
 
   // Fetch Planner & Exams
   const { data: plannerData } = useQuery({
-    queryKey: ["planner"],
+    queryKey: ["planner", userKey],
+    enabled: authStatus !== "loading",
+    staleTime: 0,
+    refetchOnMount: "always",
     queryFn: async () => {
       if (!session?.user) return getStorageItem("focusdesk-guest-planner", { items: [], exams: [] });
       const res = await fetch("/api/planner");
@@ -141,6 +166,11 @@ export default function DashboardPage() {
       return res.json();
     },
   });
+
+  const weeklyTargetHours = Math.max(
+    1,
+    Number((((userProfile?.dailyGoalMinutes || 120) * 7) / 60).toFixed(1))
+  );
 
   const currentStreak = analytics?.streak?.currentStreak || 0;
   const longestStreak = analytics?.streak?.longestStreak || currentStreak;
@@ -235,12 +265,14 @@ export default function DashboardPage() {
             <Target className="w-4 h-4 text-sky-400" />
           </div>
           <div className="text-xl sm:text-2xl md:text-3xl font-bold font-mono text-white">
-            {Math.min(100, Math.round((thisWeekHours / 15) * 100))}%
+            {Math.min(100, Math.round((thisWeekHours / weeklyTargetHours) * 100))}%
           </div>
           <div className="w-full bg-neutral-900 h-1.5 rounded-full mt-2 overflow-hidden">
             <div
               className="bg-white h-full transition-all duration-500"
-              style={{ width: `${Math.min(100, Math.round((thisWeekHours / 15) * 100))}%` }}
+              style={{
+                width: `${Math.min(100, Math.round((thisWeekHours / weeklyTargetHours) * 100))}%`,
+              }}
             />
           </div>
         </div>

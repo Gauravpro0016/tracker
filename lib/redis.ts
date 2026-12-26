@@ -184,7 +184,7 @@ export async function redisDeletePrefix(prefix: string): Promise<void> {
           await upstash.del(...matched);
         }
         rounds++;
-      } while (cursor !== 0 && rounds < 10);
+      } while (cursor !== 0 && rounds < 50);
       return;
     }
 
@@ -203,7 +203,7 @@ export async function redisDeletePrefix(prefix: string): Promise<void> {
           await client.del(...matched);
         }
         rounds++;
-      } while (cursor !== "0" && rounds < 10);
+      } while (cursor !== "0" && rounds < 50);
     }
   } catch {
     // Graceful degradation

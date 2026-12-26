@@ -13,7 +13,7 @@ import {
   Trophy,
   CheckSquare,
   Target,
-  Award,
+  Medal,
   Palette,
   LifeBuoy,
   ChevronLeft,
@@ -113,7 +113,7 @@ function AppSidebar({ mobileOpen, setMobileOpen }: SidebarProps) {
     {
       title: "Preferences",
       items: [
-        { label: "Achievements", href: "/profile?tab=achievements", icon: Award },
+        { label: "Achievements", href: "/profile?tab=achievements", icon: Medal },
         { label: "Appearance", href: "/appearance", icon: Palette },
         { label: "Support", href: "/contact", icon: LifeBuoy },
       ],

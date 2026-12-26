@@ -27,7 +27,13 @@ export async function GET(req: NextRequest) {
     const habits = await Habit.find({ userId: user._id.toString() }).sort({ createdAt: 1 });
 
     const logQuery: any = { userId: user._id.toString() };
-    if (startDate && endDate) {
+    const dateKeyRegex = /^\d{4}-\d{2}-\d{2}$/;
+    if (
+      startDate &&
+      endDate &&
+      dateKeyRegex.test(startDate) &&
+      dateKeyRegex.test(endDate)
+    ) {
       logQuery.date = { $gte: startDate, $lte: endDate };
     }
 

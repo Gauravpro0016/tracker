@@ -1,10 +1,39 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
+import {
+  resolveSafeTimezone,
+  formatDateKeyInTimezone,
+  addDaysToDateKey,
+  getDayOfWeekForDateKey,
+} from "@/lib/streak";
 
 interface HeatmapCalendarProps {
   historyMap: Record<string, number>; // date YYYY-MM-DD -> durationSeconds
   userTimezone?: string;
+}
+
+const MONTH_NAMES = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+interface HeatmapDay {
+  dateStr: string;
+  seconds: number;
+  dayOfWeek: number;
+  isToday: boolean;
+  isPlaceholder?: boolean;
 }
 
 export default function HeatmapCalendar({
@@ -13,26 +42,64 @@ export default function HeatmapCalendar({
 }: HeatmapCalendarProps) {
   const [hoveredDay, setHoveredDay] = useState<{ date: string; seconds: number } | null>(null);
 
-  // Generate 52 weeks (364 days) leading up to today
-  const today = new Date();
-  const days: Array<{ dateStr: string; seconds: number; dayOfWeek: number }> = [];
+  const { weeks, monthLabels, activeDaysCount, totalHoursLastYear } = useMemo(() => {
+    const safeTz = resolveSafeTimezone(userTimezone);
+    const todayKey = formatDateKeyInTimezone(new Date(), safeTz);
+    const startKey = addDaysToDateKey(todayKey, -364); // 365 days inclusive
+    const leadingBlanks = getDayOfWeekForDateKey(startKey); // 0=Sun..6=Sat
 
-  for (let i = 363; i >= 0; i--) {
-    const d = new Date(today.getTime() - i * 24 * 60 * 60 * 1000);
-    const dateStr = d.toLocaleDateString("en-CA", { timeZone: userTimezone });
-    const seconds = historyMap[dateStr] || 0;
-    days.push({
-      dateStr,
-      seconds,
-      dayOfWeek: d.getDay(),
+    const cells: HeatmapDay[] = [];
+    for (let b = 0; b < leadingBlanks; b++) {
+      cells.push({
+        dateStr: `pad-${b}`,
+        seconds: 0,
+        dayOfWeek: b,
+        isToday: false,
+        isPlaceholder: true,
+      });
+    }
+
+    let activeDays = 0;
+    let totalSecs = 0;
+    for (let i = 364; i >= 0; i--) {
+      const dateStr = addDaysToDateKey(todayKey, -i);
+      const seconds = Number(historyMap?.[dateStr] || 0);
+      if (seconds > 0) {
+        activeDays++;
+        totalSecs += seconds;
+      }
+      cells.push({
+        dateStr,
+        seconds,
+        dayOfWeek: getDayOfWeekForDateKey(dateStr),
+        isToday: dateStr === todayKey,
+      });
+    }
+
+    const groupedWeeks: HeatmapDay[][] = [];
+    for (let i = 0; i < cells.length; i += 7) {
+      groupedWeeks.push(cells.slice(i, i + 7));
+    }
+
+    const labels: Array<{ weekIndex: number; label: string }> = [];
+    let lastMonth = -1;
+    groupedWeeks.forEach((week, idx) => {
+      const firstReal = week.find((d) => !d.isPlaceholder);
+      if (!firstReal) return;
+      const monthIdx = Number(firstReal.dateStr.slice(5, 7)) - 1;
+      if (monthIdx !== lastMonth && monthIdx >= 0 && monthIdx < 12) {
+        labels.push({ weekIndex: idx, label: MONTH_NAMES[monthIdx] });
+        lastMonth = monthIdx;
+      }
     });
-  }
 
-  // Chunk into 52 weeks of 7 days
-  const weeks: Array<typeof days> = [];
-  for (let i = 0; i < days.length; i += 7) {
-    weeks.push(days.slice(i, i + 7));
-  }
+    return {
+      weeks: groupedWeeks,
+      monthLabels: labels,
+      activeDaysCount: activeDays,
+      totalHoursLastYear: Number((totalSecs / 3600).toFixed(1)),
+    };
+  }, [historyMap, userTimezone]);
 
   const getColor = (seconds: number) => {
     if (seconds <= 0) return "bg-neutral-900 border-neutral-800/80";
@@ -51,47 +118,61 @@ export default function HeatmapCalendar({
     return `${hrs}h (${mins}m)`;
   };
 
-  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
   return (
     <div className="w-full overflow-x-auto pb-2 select-none touch-pan-x overscroll-x-contain">
-      <div className="min-w-[700px]">
-        {/* Months labels */}
-        <div className="flex justify-between text-[10px] text-neutral-500 mb-2 px-1">
-          {months.map((m) => (
-            <span key={m}>{m}</span>
+      <div className="min-w-[740px]">
+        {/* Dynamic month labels aligned to week columns */}
+        <div className="relative h-4 mb-1.5 text-[10px] text-neutral-500">
+          {monthLabels.map((m, idx) => (
+            <span
+              key={`${m.label}-${m.weekIndex}-${idx}`}
+              className="absolute top-0"
+              style={{ left: `${m.weekIndex * 16}px` }}
+            >
+              {m.label}
+            </span>
           ))}
         </div>
 
-        {/* Heatmap Grid */}
+        {/* Heatmap Grid (Sun–Sat aligned columns) */}
         <div className="flex gap-1">
           {weeks.map((week, wIndex) => (
             <div key={wIndex} className="flex flex-col gap-1">
-              {week.map((day) => (
-                <div
-                  key={day.dateStr}
-                  onClick={() => setHoveredDay({ date: day.dateStr, seconds: day.seconds })}
-                  onMouseEnter={() => setHoveredDay({ date: day.dateStr, seconds: day.seconds })}
-                  onMouseLeave={() => setHoveredDay(null)}
-                  className={`w-3 h-3 rounded-[3px] border transition-transform hover:scale-125 active:scale-125 cursor-pointer ${getColor(
-                    day.seconds
-                  )}`}
-                  title={`${day.dateStr}: ${formatStudyTime(day.seconds)}`}
-                />
-              ))}
+              {week.map((day) =>
+                day.isPlaceholder ? (
+                  <div key={day.dateStr} className="w-3 h-3 opacity-0" aria-hidden="true" />
+                ) : (
+                  <div
+                    key={day.dateStr}
+                    onClick={() => setHoveredDay({ date: day.dateStr, seconds: day.seconds })}
+                    onMouseEnter={() => setHoveredDay({ date: day.dateStr, seconds: day.seconds })}
+                    onMouseLeave={() => setHoveredDay(null)}
+                    className={`w-3 h-3 rounded-[3px] border transition-transform hover:scale-125 active:scale-125 cursor-pointer ${getColor(
+                      day.seconds
+                    )} ${day.isToday ? "ring-1 ring-white/60 ring-offset-1 ring-offset-neutral-950" : ""}`}
+                    title={`${day.dateStr}${day.isToday ? " (Today)" : ""}: ${formatStudyTime(day.seconds)}`}
+                  />
+                )
+              )}
             </div>
           ))}
         </div>
 
-        {/* Legend & Hovered Detail */}
-        <div className="flex items-center justify-between text-[11px] text-neutral-400 mt-3 px-1">
+        {/* Legend, Summary & Hovered Detail */}
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-neutral-400 mt-3 px-1">
           <div>
             {hoveredDay ? (
               <span className="text-white font-mono">
-                {hoveredDay.date}: <span className="font-bold text-white">{formatStudyTime(hoveredDay.seconds)}</span>
+                {hoveredDay.date}:{" "}
+                <span className="font-bold text-white">{formatStudyTime(hoveredDay.seconds)}</span>
               </span>
             ) : (
-              <span className="text-neutral-500">Hover over any day to view study hours</span>
+              <span className="text-neutral-500">
+                <span className="text-neutral-300 font-mono font-semibold">{activeDaysCount}</span>{" "}
+                active days ·{" "}
+                <span className="text-neutral-300 font-mono font-semibold">{totalHoursLastYear}h</span>{" "}
+                in the last 365 days
+              </span>
             )}
           </div>
 

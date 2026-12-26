@@ -6,6 +6,7 @@ import { useSession } from "next-auth/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { getStorageItem, setStorageItem } from "@/lib/storage";
+import { invalidateStudyCaches } from "@/lib/save-session";
 
 interface Subject {
   _id?: string;
@@ -22,7 +23,7 @@ function ManualSessionModal({ subjects }: ManualSessionModalProps) {
   const { data: session } = useSession();
   const queryClient = useQueryClient();
 
-  const [date, setDate] = useState(new Date().toISOString().split("T")[0]);
+  const [date, setDate] = useState(() => new Date().toLocaleDateString("en-CA"));
   const [hours, setHours] = useState(1);
   const [minutes, setMinutes] = useState(0);
   const [subjectId, setSubjectId] = useState<string>("");
@@ -54,11 +55,19 @@ function ManualSessionModal({ subjects }: ManualSessionModalProps) {
         return payload;
       }
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["sessions"] });
-      queryClient.invalidateQueries({ queryKey: ["analytics"] });
-      queryClient.invalidateQueries({ queryKey: ["streak"] });
+    onSuccess: (data: any) => {
+      invalidateStudyCaches(queryClient);
       toast.success("Study session logged successfully!");
+      if (data?.newlyUnlocked && Array.isArray(data.newlyUnlocked) && data.newlyUnlocked.length > 0) {
+        const totalBonus = data.newlyUnlocked.reduce(
+          (sum: number, a: any) => sum + (a.creditsReward || 0),
+          0
+        );
+        const names = data.newlyUnlocked.map((a: any) => a.title).join(", ");
+        toast.success(`🏆 Achievement Unlocked: ${names} (+${totalBonus} AI Credits!)`, {
+          duration: 6000,
+        });
+      }
       setIsOpen(false);
       setTask("");
       setNotes("");
@@ -76,7 +85,7 @@ function ManualSessionModal({ subjects }: ManualSessionModalProps) {
       return;
     }
 
-    const startedAt = new Date(`${date}T10:00:00Z`);
+    const startedAt = new Date(`${date}T12:00:00`);
     const endedAt = new Date(startedAt.getTime() + durationSeconds * 1000);
 
     manualSessionMutation.mutate({

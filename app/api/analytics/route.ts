@@ -3,13 +3,32 @@ import { auth } from "@/lib/auth";
 import { getAuthenticatedUser } from "@/lib/auth-user";
 import connectToDatabase from "@/lib/mongodb";
 import StudySession from "@/models/StudySession";
-import User from "@/models/User";
 import Subject from "@/models/Subject";
 import mongoose from "mongoose";
-import { calculateStreaks, resolveSafeTimezone } from "@/lib/streak";
+import {
+  calculateStreaks,
+  resolveSafeTimezone,
+  formatDateKeyInTimezone,
+  addDaysToDateKey,
+  getStartOfDayInTimezone,
+  getEndOfDayInTimezone,
+} from "@/lib/streak";
 import { getCachedAsync, setCachedAsync } from "@/lib/server-cache";
 
 export const dynamic = "force-dynamic";
+
+function isValidAnalyticsPayload(val: any): boolean {
+  return Boolean(
+    val &&
+      typeof val === "object" &&
+      val.streak &&
+      typeof val.streak.historyMap === "object" &&
+      val.streak.historyMap !== null &&
+      Array.isArray(val.dailyData) &&
+      val.stats &&
+      typeof val.stats.totalHours === "number"
+  );
+}
 
 export async function GET(req: NextRequest) {
   try {
@@ -33,27 +52,32 @@ export async function GET(req: NextRequest) {
     const customFrom = searchParams.get("from");
     const customTo = searchParams.get("to");
     const exportCsv = searchParams.get("export") === "csv";
+    const skipCache = searchParams.get("refresh") === "1";
 
     const cacheKey =
-      !exportCsv && range !== "custom"
+      !exportCsv && !skipCache && range !== "custom"
         ? `analytics:${user._id.toString()}:${range}`
         : null;
     if (cacheKey) {
       const cached = await getCachedAsync<any>(cacheKey);
-      if (cached) {
-        return NextResponse.json(cached, { headers: { "X-Cache": "hit" } });
+      if (isValidAnalyticsPayload(cached)) {
+        return NextResponse.json(cached, {
+          headers: {
+            "X-Cache": "hit",
+            "Cache-Control": "private, no-store",
+          },
+        });
       }
     }
 
+    void Subject;
     await connectToDatabase();
 
-    const userTimezone = resolveSafeTimezone(
-      user.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"
-    );
+    const userTimezone = resolveSafeTimezone(user.timezone || "UTC");
     const dailyMinMinutes = user.settings?.dailyMinimumMinutes || 15;
     const userObjectId = user._id as mongoose.Types.ObjectId;
 
-    // Fetch all sessions for streak calculation & heatmap (last 365 days)
+    // Fetch all sessions for streak calculation, heatmap, and lifetime metrics
     const allUserSessions = await StudySession.find(
       { userId: userObjectId },
       { startedAt: 1, durationSeconds: 1 }
@@ -61,21 +85,34 @@ export async function GET(req: NextRequest) {
 
     const streakInfo = calculateStreaks(allUserSessions, userTimezone, dailyMinMinutes);
 
-    // Determine date range for filtered charts
+    // Determine exact calendar date range in user's timezone
     const now = new Date();
-    let startDate = new Date();
+    const todayKey = formatDateKeyInTimezone(now, userTimezone);
+    let startKey = todayKey;
+    let endKey = todayKey;
+    let startDate = getStartOfDayInTimezone(todayKey, userTimezone);
+    let endDate = getEndOfDayInTimezone(todayKey, userTimezone);
 
     if (range === "today") {
-      startDate.setHours(0, 0, 0, 0);
+      startKey = todayKey;
+      endKey = todayKey;
+      startDate = getStartOfDayInTimezone(startKey, userTimezone);
+      endDate = now;
     } else if (range === "week") {
-      startDate.setDate(now.getDate() - 6);
-      startDate.setHours(0, 0, 0, 0);
+      startKey = addDaysToDateKey(todayKey, -6);
+      endKey = todayKey;
+      startDate = getStartOfDayInTimezone(startKey, userTimezone);
+      endDate = getEndOfDayInTimezone(endKey, userTimezone);
     } else if (range === "month") {
-      startDate.setDate(now.getDate() - 29);
-      startDate.setHours(0, 0, 0, 0);
+      startKey = addDaysToDateKey(todayKey, -29);
+      endKey = todayKey;
+      startDate = getStartOfDayInTimezone(startKey, userTimezone);
+      endDate = getEndOfDayInTimezone(endKey, userTimezone);
     } else if (range === "year") {
-      startDate.setDate(now.getDate() - 364);
-      startDate.setHours(0, 0, 0, 0);
+      startKey = addDaysToDateKey(todayKey, -364);
+      endKey = todayKey;
+      startDate = getStartOfDayInTimezone(startKey, userTimezone);
+      endDate = getEndOfDayInTimezone(endKey, userTimezone);
     } else if (range === "all") {
       if (allUserSessions.length > 0) {
         let minTime = now.getTime();
@@ -83,12 +120,13 @@ export async function GET(req: NextRequest) {
           const t = new Date(s.startedAt).getTime();
           if (!Number.isNaN(t) && t < minTime) minTime = t;
         }
-        startDate = new Date(minTime);
-        startDate.setHours(0, 0, 0, 0);
+        startKey = formatDateKeyInTimezone(new Date(minTime), userTimezone);
       } else {
-        startDate.setDate(now.getDate() - 29);
-        startDate.setHours(0, 0, 0, 0);
+        startKey = addDaysToDateKey(todayKey, -29);
       }
+      endKey = todayKey;
+      startDate = getStartOfDayInTimezone(startKey, userTimezone);
+      endDate = getEndOfDayInTimezone(endKey, userTimezone);
     } else if (range === "custom" && customFrom && customTo) {
       const fromDate = new Date(customFrom);
       const toDate = new Date(customTo);
@@ -100,17 +138,17 @@ export async function GET(req: NextRequest) {
         return NextResponse.json({ error: "Custom range cannot exceed 366 days" }, { status: 400 });
       }
       startDate = fromDate;
-      now.setTime(toDate.getTime());
-    } else {
-      startDate.setDate(now.getDate() - 6);
+      endDate = toDate;
+      startKey = formatDateKeyInTimezone(fromDate, userTimezone);
+      endKey = formatDateKeyInTimezone(toDate, userTimezone);
     }
 
     const matchFilter: any = {
       userId: userObjectId,
-      startedAt: { $gte: startDate, $lte: now },
+      startedAt: { $gte: startDate, $lte: endDate },
     };
 
-    // If CSV export is requested:
+    // CSV export
     if (exportCsv) {
       const exportSessions = await StudySession.find(matchFilter)
         .sort({ startedAt: -1 })
@@ -125,15 +163,18 @@ export async function GET(req: NextRequest) {
       let csv = "Date,Started At,Ended At,Subject,Task,Duration (Minutes),Mode\n";
       exportSessions.forEach((s: any) => {
         const subName = csvSafe(s.subjectId?.name || "General");
-        const mins = (s.durationSeconds / 3600 * 60).toFixed(1);
+        const mins = ((s.durationSeconds / 3600) * 60).toFixed(1);
         const taskSafe = csvSafe(s.task || "");
-        csv += `"${new Date(s.startedAt).toLocaleDateString()}", "${new Date(s.startedAt).toLocaleTimeString()}", "${new Date(s.endedAt).toLocaleTimeString()}", "${subName}", "${taskSafe}", ${mins}, "${csvSafe(s.mode)}"\n`;
+        const started = new Date(s.startedAt);
+        const ended = new Date(s.endedAt);
+        csv += `"${started.toLocaleDateString("en-CA", { timeZone: userTimezone })}", "${started.toLocaleTimeString("en-US", { timeZone: userTimezone })}", "${ended.toLocaleTimeString("en-US", { timeZone: userTimezone })}", "${subName}", "${taskSafe}", ${mins}, "${csvSafe(s.mode)}"\n`;
       });
 
       return new NextResponse(csv, {
         headers: {
           "Content-Type": "text/csv; charset=utf-8",
           "Content-Disposition": `attachment; filename="focusdesk-export-${range}.csv"`,
+          "Cache-Control": "private, no-store",
         },
       });
     }
@@ -157,24 +198,33 @@ export async function GET(req: NextRequest) {
       { $sort: { _id: 1 } },
     ]);
 
-    // Fill missing days in range so charts look complete and continuous
     const dailyData: Array<{ date: string; hours: number; sessions: number }> = [];
     const dayMap = new Map<string, { totalSeconds: number; sessionsCount: number }>();
-    dailyAggregation.forEach((item) => dayMap.set(item._id, item));
+    let totalSecondsInRange = 0;
+    let totalSessionsInRange = 0;
+    let bestDayObj = { date: "None", hours: 0 };
 
-    const maxChartStart = new Date(now);
-    maxChartStart.setDate(now.getDate() - 365);
-    maxChartStart.setHours(0, 0, 0, 0);
-    const cursor = startDate < maxChartStart ? new Date(maxChartStart) : new Date(startDate);
-    while (cursor <= now) {
-      const dStr = cursor.toLocaleDateString("en-CA", { timeZone: userTimezone });
-      const found = dayMap.get(dStr);
+    dailyAggregation.forEach((item) => {
+      dayMap.set(item._id, item);
+      totalSecondsInRange += item.totalSeconds || 0;
+      totalSessionsInRange += item.sessionsCount || 0;
+      const itemHours = Number(((item.totalSeconds || 0) / 3600).toFixed(2));
+      if (itemHours > bestDayObj.hours) {
+        bestDayObj = { date: item._id, hours: itemHours };
+      }
+    });
+
+    // Cap chart fill to max 366 consecutive calendar days (DST-safe)
+    const earliestChartKey = addDaysToDateKey(endKey, -365);
+    let cursorKey = startKey < earliestChartKey ? earliestChartKey : startKey;
+    while (cursorKey <= endKey) {
+      const found = dayMap.get(cursorKey);
       dailyData.push({
-        date: dStr,
+        date: cursorKey,
         hours: found ? Number((found.totalSeconds / 3600).toFixed(2)) : 0,
         sessions: found ? found.sessionsCount : 0,
       });
-      cursor.setDate(cursor.getDate() + 1);
+      cursorKey = addDaysToDateKey(cursorKey, 1);
     }
 
     // 2. Subject Distribution Pipeline
@@ -190,9 +240,13 @@ export async function GET(req: NextRequest) {
       { $sort: { totalSeconds: -1 } },
     ]);
 
-    // Populate subject names & colors
-    const subjectIds = subjectAggregation.map((s) => s._id).filter(Boolean);
-    const subjects = await Subject.find({ _id: { $in: subjectIds } }).lean();
+    const subjectIds = subjectAggregation
+      .map((s) => s._id)
+      .filter((id) => id && mongoose.Types.ObjectId.isValid(id.toString()));
+    const subjects =
+      subjectIds.length > 0
+        ? await Subject.find({ _id: { $in: subjectIds } }).lean()
+        : [];
     const subjectMap = new Map(subjects.map((s: any) => [s._id.toString(), s]));
 
     const subjectData = subjectAggregation.map((s) => {
@@ -207,7 +261,7 @@ export async function GET(req: NextRequest) {
       };
     });
 
-    // 3. Hourly Productivity Pipeline (0-23 hours)
+    // 3. Hourly Productivity Pipeline (0-23 hours in userTimezone)
     const hourlyAggregation = await StudySession.aggregate([
       { $match: matchFilter },
       {
@@ -230,16 +284,17 @@ export async function GET(req: NextRequest) {
       hours: Number(((hourlyMap.get(hour) || 0) / 3600).toFixed(2)),
     }));
 
-    // 4. Comparison: This Week vs Last Week
-    const oneWeekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-    const twoWeeksAgo = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000);
+    // 4. Rolling 7-day Comparison (in userTimezone boundaries)
+    const thisWeekStart = getStartOfDayInTimezone(addDaysToDateKey(todayKey, -6), userTimezone);
+    const thisWeekEnd = getEndOfDayInTimezone(todayKey, userTimezone);
+    const lastWeekStart = getStartOfDayInTimezone(addDaysToDateKey(todayKey, -13), userTimezone);
 
-    const [thisWeekSum, lastWeekSum] = await Promise.all([
+    const [thisWeekSum, lastWeekSum, maxSession] = await Promise.all([
       StudySession.aggregate([
         {
           $match: {
             userId: userObjectId,
-            startedAt: { $gte: oneWeekAgo, $lte: now },
+            startedAt: { $gte: thisWeekStart, $lte: thisWeekEnd },
           },
         },
         { $group: { _id: null, total: { $sum: "$durationSeconds" } } },
@@ -248,11 +303,12 @@ export async function GET(req: NextRequest) {
         {
           $match: {
             userId: userObjectId,
-            startedAt: { $gte: twoWeeksAgo, $lt: oneWeekAgo },
+            startedAt: { $gte: lastWeekStart, $lt: thisWeekStart },
           },
         },
         { $group: { _id: null, total: { $sum: "$durationSeconds" } } },
       ]),
+      StudySession.findOne(matchFilter).sort({ durationSeconds: -1 }).lean(),
     ]);
 
     const thisWeekSeconds = thisWeekSum[0]?.total || 0;
@@ -266,35 +322,14 @@ export async function GET(req: NextRequest) {
       weekPercentChange = 100;
     }
 
-    // 5. Stat cards calculation
-    let totalSecondsInRange = 0;
-    let totalSessionsInRange = 0;
-    let longestSessionSeconds = 0;
-    let bestDayObj = { date: "None", hours: 0 };
-
-    dailyData.forEach((d) => {
-      totalSecondsInRange += d.hours * 3600;
-      totalSessionsInRange += d.sessions;
-      if (d.hours > bestDayObj.hours) {
-        bestDayObj = { date: d.date, hours: d.hours };
-      }
-    });
-
-    // Fetch max single session in range
-    const maxSession = await StudySession.findOne(matchFilter)
-      .sort({ durationSeconds: -1 })
-      .lean();
-    if (maxSession) {
-      longestSessionSeconds = maxSession.durationSeconds;
-    }
-
+    const longestSessionSeconds = maxSession?.durationSeconds || 0;
     const totalHoursInRange = Number((totalSecondsInRange / 3600).toFixed(1));
     const avgHoursPerDay =
       dailyData.length > 0
         ? Number((totalHoursInRange / dailyData.length).toFixed(1))
         : 0;
 
-    // Calculate lifetime stats from all sessions
+    // Lifetime stats from all sessions
     const lifetimeSeconds = allUserSessions.reduce(
       (sum, s) => sum + (s.durationSeconds || 0),
       0
@@ -328,10 +363,17 @@ export async function GET(req: NextRequest) {
       await setCachedAsync(cacheKey, payload, 30 * 1000);
     }
 
-    return NextResponse.json(payload, { headers: { "X-Cache": "miss" } });
+    return NextResponse.json(payload, {
+      headers: {
+        "X-Cache": "miss",
+        "Cache-Control": "private, no-store",
+      },
+    });
   } catch (error: any) {
     console.error("GET /api/analytics error:", error);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return NextResponse.json(
+      { error: "Internal server error" },
+      { status: 500, headers: { "Cache-Control": "private, no-store" } }
+    );
   }
 }
-

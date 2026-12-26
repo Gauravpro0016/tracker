@@ -12,11 +12,35 @@ export interface StudySessionPayload {
   notes?: string;
 }
 
+export function invalidateStudyCaches(queryClient?: any): void {
+  if (!queryClient) return;
+  const keys = [
+    "sessions",
+    "analytics",
+    "streak",
+    "goals",
+    "credits",
+    "userProfile",
+    "weeklyReport",
+    "leaderboard",
+    "publicProfile",
+  ];
+  for (const key of keys) {
+    queryClient.invalidateQueries({ queryKey: [key] });
+  }
+  queryClient.refetchQueries({ queryKey: ["analytics"] });
+  queryClient.refetchQueries({ queryKey: ["weeklyReport"] });
+  queryClient.refetchQueries({ queryKey: ["leaderboard"] });
+  queryClient.refetchQueries({ queryKey: ["credits"] });
+  queryClient.refetchQueries({ queryKey: ["goals"] });
+}
+
 export async function saveStudySession(
   sessionData: StudySessionPayload,
   queryClient?: any
 ): Promise<void> {
   let savedToServer = false;
+  let serverErrorMessage: string | null = null;
   let newlyUnlocked: Array<{ id: string; title: string; creditsReward: number }> = [];
 
   try {
@@ -32,9 +56,12 @@ export async function saveStudySession(
       if (data?.newlyUnlocked && Array.isArray(data.newlyUnlocked)) {
         newlyUnlocked = data.newlyUnlocked;
       }
+    } else if (res.status !== 401) {
+      const errData = await res.json().catch(() => null);
+      serverErrorMessage = errData?.error || `Server returned HTTP ${res.status}`;
     }
-  } catch (err) {
-    // Guest mode, offline, or network error
+  } catch {
+    // Offline or network error -> fall back to local guest storage
   }
 
   if (!savedToServer) {
@@ -47,21 +74,16 @@ export async function saveStudySession(
     setStorageItem("focusdesk-guest-sessions", existing);
   }
 
-  if (queryClient) {
-    queryClient.invalidateQueries({ queryKey: ["sessions"] });
-    queryClient.invalidateQueries({ queryKey: ["analytics"] });
-    queryClient.invalidateQueries({ queryKey: ["streak"] });
-    queryClient.invalidateQueries({ queryKey: ["goals"] });
-    queryClient.invalidateQueries({ queryKey: ["credits"] });
-    queryClient.invalidateQueries({ queryKey: ["userProfile"] });
-    queryClient.invalidateQueries({ queryKey: ["weeklyReport"] });
-    queryClient.refetchQueries({ queryKey: ["streak"] });
-    queryClient.refetchQueries({ queryKey: ["analytics"] });
-    queryClient.refetchQueries({ queryKey: ["goals"] });
-  }
+  invalidateStudyCaches(queryClient);
 
   const durationStr = formatDurationHuman(sessionData.durationSeconds);
-  toast.success(`Study session saved! (+${durationStr} added to studied)`);
+  if (serverErrorMessage) {
+    toast.warning(
+      `Saved locally (+${durationStr}), cloud sync failed: ${serverErrorMessage}`
+    );
+  } else {
+    toast.success(`Study session saved! (+${durationStr} added to studied)`);
+  }
 
   if (newlyUnlocked.length > 0) {
     const totalBonus = newlyUnlocked.reduce((sum, a) => sum + (a.creditsReward || 0), 0);
@@ -111,15 +133,8 @@ export async function syncGuestSessionsToServer(queryClient?: any): Promise<numb
 
   setStorageItem("focusdesk-guest-sessions", remaining);
 
-  if (syncedCount > 0 && queryClient) {
-    queryClient.invalidateQueries({ queryKey: ["sessions"] });
-    queryClient.invalidateQueries({ queryKey: ["analytics"] });
-    queryClient.invalidateQueries({ queryKey: ["streak"] });
-    queryClient.invalidateQueries({ queryKey: ["goals"] });
-    queryClient.invalidateQueries({ queryKey: ["credits"] });
-    queryClient.refetchQueries({ queryKey: ["streak"] });
-    queryClient.refetchQueries({ queryKey: ["analytics"] });
-    queryClient.refetchQueries({ queryKey: ["goals"] });
+  if (syncedCount > 0) {
+    invalidateStudyCaches(queryClient);
   }
 
   return syncedCount;

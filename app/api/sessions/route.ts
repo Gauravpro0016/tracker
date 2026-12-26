@@ -117,14 +117,32 @@ export async function POST(req: NextRequest) {
     const sessionObj = populated ? populated.toObject() : newSession.toObject();
     const uid = user._id.toString();
     await Promise.all([
-      invalidateCachePrefixAsync("leaderboard:"),
-      invalidateCachePrefixAsync(`analytics:${uid}:`),
-      invalidateCachePrefixAsync(`weeklyReport:${uid}:`),
       invalidateCacheKeysAsync([
         `userProfile:${uid}`,
         `leaderboard:user:${uid}`,
+        `leaderboard:user:${uid}:today`,
+        `leaderboard:user:${uid}:week`,
+        `leaderboard:user:${uid}:month`,
+        `leaderboard:user:${uid}:all`,
+        `analytics:${uid}:today`,
+        `analytics:${uid}:week`,
+        `analytics:${uid}:month`,
+        `analytics:${uid}:year`,
+        `analytics:${uid}:all`,
+        `weeklyReport:${uid}:0`,
+        `weeklyReport:${uid}:1`,
+        `weeklyReport:${uid}:2`,
+        `weeklyReport:${uid}:3`,
+        `weeklyReport:${uid}:4`,
+        `leaderboard:today:50`,
+        `leaderboard:week:50`,
+        `leaderboard:month:50`,
+        `leaderboard:all:50`,
         user.username ? `publicProfile:${user.username}` : "",
       ].filter(Boolean)),
+      invalidateCachePrefixAsync("leaderboard:"),
+      invalidateCachePrefixAsync(`analytics:${uid}:`),
+      invalidateCachePrefixAsync(`weeklyReport:${uid}:`),
     ]);
     return NextResponse.json(
       {

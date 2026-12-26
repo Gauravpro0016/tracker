@@ -22,15 +22,16 @@ export default function LeaderboardPage() {
   const { data: session, status: authStatus } = useSession();
   const [range, setRange] = useState<"today" | "week" | "month" | "all">("week");
 
-  const { data, isLoading } = useQuery({
-    queryKey: ["leaderboard", range, session?.user?.email || "guest"],
+  const { data, isLoading, isError, refetch } = useQuery({
+    queryKey: ["leaderboard", range, session?.user?.email || (authStatus === "loading" ? "loading" : "guest")],
     enabled: authStatus !== "loading",
     queryFn: async () => {
       const res = await fetch(`/api/leaderboard?range=${range}`);
       if (!res.ok) throw new Error("Failed to load rankings");
       return res.json();
     },
-    staleTime: 30 * 1000,
+    staleTime: 0,
+    refetchOnMount: "always",
   });
 
   const leaderboard: any[] = data?.leaderboard || [];
@@ -186,6 +187,26 @@ export default function LeaderboardPage() {
               Create Account
             </Link>
           </div>
+        </div>
+      )}
+
+      {/* Error / Loading Feedback */}
+      {isError && (
+        <div className="p-5 rounded-2xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-between gap-3 text-xs text-rose-200">
+          <span>Could not load scholar rankings. Please try again.</span>
+          <button
+            type="button"
+            onClick={() => refetch()}
+            className="px-3 py-1.5 rounded-lg bg-white text-black font-semibold hover:bg-neutral-200 transition-colors shrink-0"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
+      {isLoading && leaderboard.length === 0 && !isError && (
+        <div className="p-10 rounded-3xl bg-neutral-950/60 border border-neutral-800 text-center text-xs text-neutral-400 animate-pulse">
+          Loading global scholar rankings...
         </div>
       )}
 
@@ -418,7 +439,16 @@ export default function LeaderboardPage() {
                         )}
                         <div className="flex flex-col">
                           <div className="flex items-center gap-1.5">
-                            <span className="font-bold text-white text-xs">{item.name}</span>
+                            {!String(item.userId || "").startsWith("mock-") && item.username ? (
+                              <Link
+                                href={`/u/${encodeURIComponent(item.username)}`}
+                                className="font-bold text-white text-xs hover:underline underline-offset-2"
+                              >
+                                {item.name}
+                              </Link>
+                            ) : (
+                              <span className="font-bold text-white text-xs">{item.name}</span>
+                            )}
                             {isCurrent && (
                               <span className="px-1.5 py-0.2 rounded-md bg-white text-black text-[9px] font-bold uppercase tracking-wider">
                                 You

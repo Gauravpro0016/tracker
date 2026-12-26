@@ -111,13 +111,19 @@ export default function AnalyticsPage() {
     });
   };
 
-  const { data: analytics } = useQuery({
+  const {
+    data: analytics,
+    isError: analyticsError,
+    refetch: refetchAnalytics,
+  } = useQuery({
     queryKey: [
       "analytics",
       range,
       session?.user?.email || (authStatus === "loading" ? "loading" : "guest"),
     ],
     enabled: authStatus !== "loading",
+    staleTime: 0,
+    refetchOnMount: "always",
     queryFn: async () => {
       if (!session?.user) {
         // Guest mode fallback using local sessions and real timezone-aware streak calculation
@@ -126,7 +132,8 @@ export default function AnalyticsPage() {
         const streakInfo = calculateStreaks(local, localTz);
         const history = streakInfo.historyMap || {};
 
-        const dayCount = range === "today" ? 1 : range === "week" ? 7 : 30;
+        const dayCount =
+          range === "today" ? 1 : range === "week" ? 7 : range === "year" ? 365 : 30;
         const todayStr = new Date().toLocaleDateString("en-CA", { timeZone: localTz });
 
         const daysArray = Array.from({ length: dayCount }, (_, i) => {
@@ -204,6 +211,7 @@ export default function AnalyticsPage() {
 
         return {
           range,
+          userTimezone: localTz,
           streak: streakInfo,
           stats: {
             totalHours: Number((total / 3600).toFixed(1)),
@@ -242,7 +250,10 @@ export default function AnalyticsPage() {
       }
 
       const res = await fetch(`/api/analytics?range=${range}`);
-      if (!res.ok) throw new Error("Failed to load analytics");
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => ({}));
+        throw new Error(errBody?.error || `Failed to load analytics (HTTP ${res.status})`);
+      }
       return res.json();
     },
   });
@@ -591,6 +602,20 @@ export default function AnalyticsPage() {
         </div>
       )}
 
+      {/* Error state if analytics request fails */}
+      {analyticsError && (
+        <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-between gap-3 text-xs text-rose-200">
+          <span>Could not load latest analytics and streak data. Please try again.</span>
+          <button
+            type="button"
+            onClick={() => refetchAnalytics()}
+            className="px-3 py-1.5 rounded-lg bg-white text-black font-semibold hover:bg-neutral-200 transition-colors shrink-0"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
       {/* Streak Details Card */}
       <div className="p-4 sm:p-6 rounded-3xl bg-neutral-950/70 border border-neutral-800 backdrop-blur-md shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-5 sm:gap-6">
         <div className="flex items-center gap-4">
@@ -658,7 +683,12 @@ export default function AnalyticsPage() {
           </div>
           <HeatmapCalendar
             historyMap={streak?.historyMap || {}}
-            userTimezone={analytics?.userTimezone}
+            userTimezone={
+              analytics?.userTimezone ||
+              (typeof Intl !== "undefined"
+                ? Intl.DateTimeFormat().resolvedOptions().timeZone
+                : "UTC")
+            }
           />
         </div>
       )}

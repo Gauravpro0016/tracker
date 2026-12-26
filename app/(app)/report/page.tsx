@@ -68,7 +68,7 @@ function buildGuestWeeklyReport(weekOffset: number) {
   for (let i = 0; i < 7; i++) {
     const d = new Date(monday);
     d.setDate(monday.getDate() + i);
-    dailyMap.set(d.toISOString().split("T")[0], { seconds: 0, sessions: 0 });
+    dailyMap.set(d.toLocaleDateString("en-CA"), { seconds: 0, sessions: 0 });
   }
 
   let totalSeconds = 0;
@@ -84,7 +84,7 @@ function buildGuestWeeklyReport(weekOffset: number) {
       totalSeconds += secs;
       totalSessions += 1;
       if (secs > longestSessionSeconds) longestSessionSeconds = secs;
-      const key = dt.toISOString().split("T")[0];
+      const key = dt.toLocaleDateString("en-CA");
       const existing = dailyMap.get(key);
       if (existing) {
         existing.seconds += secs;
@@ -104,7 +104,7 @@ function buildGuestWeeklyReport(weekOffset: number) {
   for (let i = 0; i < 7; i++) {
     const d = new Date(monday);
     d.setDate(monday.getDate() + i);
-    const dateStr = d.toISOString().split("T")[0];
+    const dateStr = d.toLocaleDateString("en-CA");
     const stats = dailyMap.get(dateStr) || { seconds: 0, sessions: 0 };
     const minutes = Math.round(stats.seconds / 60);
     const hours = Number((stats.seconds / 3600).toFixed(2));
@@ -124,7 +124,8 @@ function buildGuestWeeklyReport(weekOffset: number) {
     });
   }
 
-  const streaks = calculateStreaks(localSessions);
+  const localTz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  const streaks = calculateStreaks(localSessions, localTz);
   const totalHours = Number((totalSeconds / 3600).toFixed(1));
   const previousWeekHours = Number((prevWeekSeconds / 3600).toFixed(1));
   const weekPercentChange =
@@ -217,9 +218,16 @@ export default function WeeklyReportPage() {
   const [aiBreakdown, setAiBreakdown] = useState<string | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
 
-  const { data: report, isLoading } = useQuery({
+  const {
+    data: report,
+    isLoading,
+    isError: reportError,
+    refetch: refetchReport,
+  } = useQuery({
     queryKey: ["weeklyReport", weekOffset, session?.user?.email || (authStatus === "loading" ? "loading" : "guest")],
     enabled: authStatus !== "loading",
+    staleTime: 0,
+    refetchOnMount: "always",
     queryFn: async () => {
       if (!session?.user) {
         return buildGuestWeeklyReport(weekOffset);
@@ -251,7 +259,9 @@ export default function WeeklyReportPage() {
 
   const handleCopySummary = async () => {
     if (!report) return;
-    const text = `📊 My FocusDesk Weekly Study Report (${report.weekLabel})\n⏱️ Total Focus: ${report.totalHours}h (${report.totalSessions} sessions)\n🔥 Active Streak: ${report.currentStreak} days\n🎯 Consistency Score: ${report.consistencyScore}/100 (Grade ${report.grade})\nFocus Better, Achieve Better — focusdesk.app`;
+    const siteLabel =
+      typeof window !== "undefined" ? window.location.host : "focusdesks.vercel.app";
+    const text = `📊 My FocusDesk Weekly Study Report (${report.weekLabel})\n⏱️ Total Focus: ${report.totalHours}h (${report.totalSessions} sessions)\n🔥 Active Streak: ${report.currentStreak} days\n🎯 Consistency Score: ${report.consistencyScore}/100 (Grade ${report.grade})\nFocus Better, Achieve Better — ${siteLabel}`;
     try {
       await navigator.clipboard.writeText(text);
       toast.success("Weekly summary copied to clipboard!");
@@ -405,7 +415,20 @@ export default function WeeklyReportPage() {
         </div>
       </div>
 
-      {isLoading || !report ? (
+      {reportError ? (
+        <div className="p-10 rounded-3xl bg-rose-500/10 border border-rose-500/30 flex flex-col items-center justify-center gap-3 text-center">
+          <p className="text-sm font-semibold text-rose-200">
+            Could not load your weekly study report right now.
+          </p>
+          <button
+            type="button"
+            onClick={() => refetchReport()}
+            className="px-4 py-2 rounded-xl bg-white text-black text-xs font-bold hover:bg-neutral-200 transition-colors"
+          >
+            Retry
+          </button>
+        </div>
+      ) : isLoading || !report ? (
         <div className="p-16 rounded-3xl bg-neutral-950/60 border border-neutral-800 flex items-center justify-center gap-2 text-neutral-400 text-sm">
           <Loader2 className="w-5 h-5 animate-spin" />
           <span>Generating weekly study report...</span>
